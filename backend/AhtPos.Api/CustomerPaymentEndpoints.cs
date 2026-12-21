@@ -100,7 +100,7 @@ public static class CustomerPaymentEndpoints
                 await using var inv=new SqlCommand(invoiceSql,cn,tx);InventoryData.AddGuid(inv,"@CompanyId",companyId);InventoryData.AddGuid(inv,"@InvoiceId",linkedInvoice);
                 var value=await inv.ExecuteScalarAsync(ct);if(value is null||value is DBNull){await tx.RollbackAsync(ct);return Results.Conflict(new{error="فاتورة البيع غير مرحلة أو غير موجودة."});}
                 var invoiceOutstanding=Convert.ToDecimal(value);
-                customerOutstanding=await CustomerOutstanding(cn,tx,companyId,customerId,ct);
+                customerOutstanding=customerId is null?invoiceOutstanding:await CustomerOutstanding(cn,tx,companyId,customerId,ct);
                 if(amount>Math.Min(invoiceOutstanding,customerOutstanding)){await tx.RollbackAsync(ct);return Results.Conflict(new{error="قيمة الإيصال تتجاوز المستحق على الفاتورة أو العميل."});}
             }
             else
