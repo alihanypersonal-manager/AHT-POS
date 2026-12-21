@@ -61,6 +61,16 @@ erDiagram
     PURCHASE_RETURNS ||--|{ PURCHASE_RETURN_LINES : contains
     PRODUCTS ||--o{ PURCHASE_RETURN_LINES : returned_item
     PURCHASE_INVOICES o|--o{ PURCHASE_RETURNS : credited_by
+    CUSTOMERS ||--o{ SALES_INVOICES : buys
+    SALES_INVOICES ||--|{ SALES_INVOICE_LINES : contains
+    PRODUCTS ||--o{ SALES_INVOICE_LINES : sold
+    PRODUCT_UNITS ||--o{ SALES_INVOICE_LINES : sold_unit
+    SALES_INVOICES ||--o{ PAYMENTS : receipts
+    CUSTOMERS ||--o{ SALES_RETURNS : returns
+    SALES_INVOICES ||--o{ SALES_RETURNS : source_invoice
+    SALES_RETURNS ||--|{ SALES_RETURN_LINES : contains
+    SALES_INVOICE_LINES ||--o{ SALES_RETURN_LINES : returned_line
+    PRODUCTS ||--o{ SALES_RETURN_LINES : returned_product
     COMPANIES ||--o{ ACCOUNTS : defines
     COMPANIES ||--o{ FISCAL_PERIODS : closes
     JOURNAL_ENTRIES ||--|{ JOURNAL_ENTRY_LINES : contains
@@ -110,15 +120,14 @@ erDiagram
 ### Sales and payments
 | Table | Primary key | Important columns / constraints |
 |---|---|---|
-| SalesInvoices | SalesInvoiceId | CompanyId, BranchId, WarehouseId, CustomerId nullable, DocumentNo, ClientOperationId, Status, Subtotal, DiscountTotal, TaxTotal, GrandTotal, CreatedBy, OccurredAtUtc, PostedAtUtc |
-| SalesInvoiceLines | SalesInvoiceLineId | CompanyId, SalesInvoiceId, ProductId, DescriptionSnapshot, Quantity, UnitPrice, DiscountAmount, TaxRateSnapshot, LineTotal |
-| SalesReturns | SalesReturnId | CompanyId, BranchId, OriginalSalesInvoiceId, DocumentNo, Status, Total, ClientOperationId |
-| SalesReturnLines | SalesReturnLineId | CompanyId, SalesReturnId, OriginalSalesInvoiceLineId, ProductId, Quantity, Amount |
-| Payments | PaymentId | CompanyId, BranchId, SalesInvoiceId, PaymentMethodId, Amount, CurrencyCode, ExternalReference, ClientOperationId |
+| SalesInvoices | SalesInvoiceId | CompanyId, BranchId, WarehouseId, CustomerId nullable, DocumentNo, DocumentStatus, BusinessDate, Subtotal, DiscountTotal, TaxTotal, GrandTotal, IdempotencyKey, PostedAtUtc |
+| SalesInvoiceLines | SalesInvoiceLineId | CompanyId, SalesInvoiceId, ProductId, UnitId, Quantity, ConversionToBaseSnapshot, BaseQuantity, UnitPrice, DiscountAmount, TaxProfileId, TaxRateSnapshot, TaxInclusiveSnapshot, TaxAmount, LineNet, LineTotal, COGSUnitCostSnapshot, COGSAmount |
+| SalesReturns | SalesReturnId | CompanyId, BranchId, WarehouseId, SalesInvoiceId, CustomerId, DocumentNo, Status, Subtotal, TaxTotal, GrandTotal, IdempotencyKey |
+| SalesReturnLines | SalesReturnLineId | CompanyId, SalesReturnId, SalesInvoiceLineId, ProductId, UnitId, Quantity, ConversionToBaseSnapshot, BaseQuantity, TaxRateSnapshot, TaxAmount, LineTotal, COGSUnitCostSnapshot, COGSAmount |
+| Payments | PaymentId | CompanyId, CustomerId, SalesInvoiceId, SalesReturnId, PaymentMethodId and snapshots, Amount, Direction, Status, IdempotencyKey |
 | PaymentMethods | PaymentMethodId | CompanyId, Code, Name, IsCash, IsActive |
 | CashRegisters | CashRegisterId | CompanyId, BranchId, Code, Name, IsActive |
 | CashShifts | CashShiftId | CompanyId, CashRegisterId, OpenedBy, OpenedAtUtc, OpeningAmount, ClosedAtUtc, CountedAmount, Status |
-| CashTransactions | CashTransactionId | CompanyId, CashShiftId, Type, Amount, ReferenceType, ReferenceId, OccurredAtUtc |
 
 ### Purchasing and inventory
 | Table | Primary key | Important columns / constraints |
