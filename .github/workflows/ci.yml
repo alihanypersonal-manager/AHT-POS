@@ -94,3 +94,7 @@ jobs:
         env:
           AHT_POS_TEST_CONNECTION_STRING: ${{ format('Server=localhost,1433;Database=master;User Id=sa;Password=AhtPos_CI_{0}_Pass!;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5', github.run_id) }}
         run: bash database/SchemaValidator/purchasing-api-smoke.sh
+      - name: Smoke test sales and POS API
+        env:
+          AHT_POS_TEST_CONNECTION_STRING: ${{ format('Server=localhost,1433;Database=master;User Id=sa;Password=AhtPos_CI_{0}_Pass!;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5', github.run_id) }}
+        run: bash database/SchemaValidator/sales-api-smoke.sh
