@@ -112,6 +112,7 @@ public static class StockTransferEndpoints
         var unit=await InventoryData.ResolveProductUnitAsync(cn,tx,companyId,input.ProductId,input.UnitId,ct);
         if(unit is null||!unit.TrackInventory){await tx.RollbackAsync(ct);return Results.BadRequest(new{error="المنتج أو الوحدة غير نشطة، أو المنتج لا يتتبع المخزون."});}
         var baseQty=InventoryData.RoundQuantity(input.Quantity*unit.ConversionToBase,unit.BaseDecimalPlaces);
+        if(baseQty<=0){await tx.RollbackAsync(ct);return Results.BadRequest(new{error="الكمية بعد التحويل إلى الوحدة الأساسية يجب أن تكون أكبر من صفر."});}
         const string sql="UPDATE pos.StockTransferLines SET ProductId=@ProductId,UnitId=@UnitId,Quantity=@Quantity,ConversionToBaseSnapshot=@Factor,BaseQuantity=@BaseQty,DescriptionSnapshot=@Description WHERE CompanyId=@CompanyId AND StockTransferId=@TransferId AND StockTransferLineId=@LineId;";
         await using var cmd=new SqlCommand(sql,cn,tx);InventoryData.AddGuid(cmd,"@CompanyId",companyId);InventoryData.AddGuid(cmd,"@TransferId",transferId);InventoryData.AddGuid(cmd,"@LineId",lineId);
         InventoryData.AddGuid(cmd,"@ProductId",input.ProductId);InventoryData.AddGuid(cmd,"@UnitId",input.UnitId);InventoryData.AddDecimal(cmd,"@Quantity",input.Quantity);
