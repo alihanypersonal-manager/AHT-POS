@@ -151,16 +151,30 @@ public static class PurchaseInvoiceEndpoints
     private static async Task<IResult> PostInvoice(Guid companyId,Guid branchId,Guid invoiceId,IConfiguration config,CancellationToken ct)
     {
         await using var cn=new SqlConnection(InventoryData.ConnectionString(config));await cn.OpenAsync(ct);await using var tx=(SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable,ct);
-        const string headerSql="SELECT WarehouseId,Status,OccurredAtUtc=CONVERT(datetime2(3),BusinessDate) FROM pos.PurchaseInvoices WITH (UPDLOCK,HOLDLOCK) WHERE CompanyId=@CompanyId AND BranchId=@BranchId AND PurchaseInvoiceId=@InvoiceId;";
+        const string headerSql="SELECT WarehouseId,SupplierId,Status,OccurredAtUtc=CONVERT(datetime2(3),BusinessDate) FROM pos.PurchaseInvoices WITH (UPDLOCK,HOLDLOCK) WHERE CompanyId=@CompanyId AND BranchId=@BranchId AND PurchaseInvoiceId=@InvoiceId;";
         await using var headerCmd=new SqlCommand(headerSql,cn,tx);InventoryData.AddGuid(headerCmd,"@CompanyId",companyId);InventoryData.AddGuid(headerCmd,"@BranchId",branchId);InventoryData.AddGuid(headerCmd,"@InvoiceId",invoiceId);
-        Guid warehouseId;byte status;DateTime occurred;
+        Guid warehouseId,supplierId;byte status;DateTime occurred;
         await using(var rd=await headerCmd.ExecuteReaderAsync(ct))
         {
             if(!await rd.ReadAsync(ct)){await rd.DisposeAsync();await tx.RollbackAsync(ct);return Results.NotFound();}
-            warehouseId=rd.GetGuid(0);status=rd.GetByte(1);occurred=DateTime.SpecifyKind(rd.GetDateTime(2),DateTimeKind.Utc);
+            warehouseId=rd.GetGuid(0);supplierId=rd.GetGuid(1);status=rd.GetByte(2);occurred=DateTime.SpecifyKind(rd.GetDateTime(3),DateTimeKind.Utc);
         }
         if(status==1){await tx.RollbackAsync(ct);return Results.NoContent();}
         if(status!=0){await tx.RollbackAsync(ct);return Results.Conflict(new{error="فاتورة المشتريات ليست في حالة مسودة."});}
+        const string activeSql="""
+            SELECT CASE WHEN EXISTS(
+                SELECT 1 FROM pos.Companies c
+                INNER JOIN pos.Branches b ON b.CompanyId=c.CompanyId AND b.BranchId=@BranchId
+                INNER JOIN pos.Warehouses w ON w.CompanyId=c.CompanyId AND w.BranchId=b.BranchId AND w.WarehouseId=@WarehouseId
+                INNER JOIN pos.Suppliers s ON s.CompanyId=c.CompanyId AND s.SupplierId=@SupplierId
+                WHERE c.CompanyId=@CompanyId AND c.IsActive=1 AND b.IsActive=1 AND w.IsActive=1 AND s.IsActive=1
+            ) THEN 1 ELSE 0 END;
+            """;
+        await using(var active=new SqlCommand(activeSql,cn,tx))
+        {
+            InventoryData.AddGuid(active,"@CompanyId",companyId);InventoryData.AddGuid(active,"@BranchId",branchId);InventoryData.AddGuid(active,"@WarehouseId",warehouseId);InventoryData.AddGuid(active,"@SupplierId",supplierId);
+            if(Convert.ToInt32(await active.ExecuteScalarAsync(ct))!=1){await tx.RollbackAsync(ct);return Results.Conflict(new{error="الشركة أو الفرع أو المخزن أو المورد غير نشط."});}
+        }
         if(await InventoryData.IsWarehouseCountLockedAsync(cn,tx,companyId,warehouseId,ct)){await tx.RollbackAsync(ct);return Results.Conflict(new{error="المخزن مقفل بسبب جرد مقدم."});}
         const string linesSql="SELECT PurchaseInvoiceLineId,ProductId,BaseQuantity,LineNet FROM pos.PurchaseInvoiceLines WHERE CompanyId=@CompanyId AND PurchaseInvoiceId=@InvoiceId ORDER BY LineNumber;";
         await using var linesCmd=new SqlCommand(linesSql,cn,tx);InventoryData.AddGuid(linesCmd,"@CompanyId",companyId);InventoryData.AddGuid(linesCmd,"@InvoiceId",invoiceId);
