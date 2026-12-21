@@ -107,3 +107,5 @@ h2 { margin: 0; font-size: 23px; color: #17263e; }
 .inline-entry button { height: 36px; border: 0; border-radius: 7px; background: #183454; color: white; padding: 0 12px; font: inherit; font-size: 10px; cursor: pointer; }
 @media (max-width: 850px) { .catalog-grid, .catalog-product-layout { grid-template-columns: 1fr; } .product-form { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 600px) { .app-nav { order: 3; width: 100%; justify-content: center; margin: 0; } .topbar { height: auto; min-height: 82px; padding: 12px 0; flex-wrap: wrap; } .catalog-toolbar, .product-form { grid-template-columns: 1fr; } .product-form h3, .product-form .form-actions { grid-column: auto; } }
+
+.factor-edit { width: 88px; min-width: 72px; height: 32px; border: 1px solid #dce3ed; border-radius: 7px; padding: 0 7px; font: inherit; font-size: 10px; }
