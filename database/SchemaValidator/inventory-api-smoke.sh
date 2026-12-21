@@ -100,6 +100,8 @@ post_json "$transfers/$overtransfer/lines" "$(jq -n --arg product "$product" --a
 overtransfer_status="$(curl --silent --output /tmp/aht-pos-overtransfer.json --write-out '%{http_code}' -X POST "$api$transfers/$overtransfer/post")"
 test "$overtransfer_status" = "409"
 
+count_product="$(post_json "$catalog/products" "$(jq -n --arg unit "$piece" --arg sku "COUNT-$suffix" '{categoryId:null,unitId:$unit,taxProfileId:null,sku:$sku,name:"Count Only Item",description:null,productType:1,trackInventory:true}')" | jq -r '.id')"
+
 counts="/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-counts"
 count="$(post_json "$counts" "$(jq -n --arg no "CNT-$suffix" --arg date "$today" --arg key "count-$suffix" '{documentNo:$no,businessDate:$date,notes:"Cycle count",idempotencyKey:$key}')" | jq -r '.id')"
 post_json "$counts/$count/lines" "$(jq -n --arg product "$product" '{productId:$product}')" >/dev/null
@@ -139,8 +141,6 @@ test "$(jq -n --argjson total "$movement_sum" '$total == 19')" = "true"
 
 duplicate_key_status="$(status_json "$documents" "$(jq -n --arg no "DUP-$suffix" --arg date "$today" --arg now "$now" --arg key "$receipt_key" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')")"
 test "$duplicate_key_status" = "409"
-
-count_product="$(post_json "$catalog/products" "$(jq -n --arg unit "$piece" --arg sku "COUNT-$suffix" '{categoryId:null,unitId:$unit,taxProfileId:null,sku:$sku,name:"Count Only Item",description:null,productType:1,trackInventory:true}')" | jq -r '.id')"
 
 service="$(post_json "$catalog/products" "$(jq -n --arg unit "$piece" --arg sku "SERVICE-$suffix" '{categoryId:null,unitId:$unit,taxProfileId:null,sku:$sku,name:"Service",description:null,productType:2,trackInventory:false}')" | jq -r '.id')"
 service_doc="$(post_json "$documents" "$(jq -n --arg no "SV-$suffix" --arg date "$today" --arg now "$now" --arg key "service-$suffix" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
