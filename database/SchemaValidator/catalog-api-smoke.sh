@@ -24,7 +24,7 @@ post_json() {
 }
 status_json() {
   curl --silent --output /tmp/aht-pos-catalog-response.json --write-out '%{http_code}' \
-    --silent --show-error -H 'Content-Type: application/json' -d "$3" "$api$1"
+    --silent --show-error -H 'Content-Type: application/json' -d "$2" "$api$1"
 }
 company_a="$(post_json /api/companies "{\"code\":\"CAT-$suffix\",\"name\":\"Catalog Company\",\"currencyCode\":\"EGP\",\"timeZoneId\":\"Egypt Standard Time\"}" | jq -r '.id')"
 company_b="$(post_json /api/companies "{\"code\":\"CATB-$suffix\",\"name\":\"Other Catalog Company\",\"currencyCode\":\"EGP\",\"timeZoneId\":\"Egypt Standard Time\"}" | jq -r '.id')"
