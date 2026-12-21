@@ -8,6 +8,7 @@ public static class StockDocumentEndpoints
         var documents = endpoints.MapGroup("/api/companies/{companyId:guid}/branches/{branchId:guid}/warehouses/{warehouseId:guid}/stock-documents");
         documents.MapGet("", ListDocuments);
         documents.MapPost("", CreateDocument);
+        documents.MapGet("/{documentId:guid}/lines", ListLines);
         documents.MapPost("/{documentId:guid}/lines", AddLine);
         documents.MapPut("/{documentId:guid}/lines/{lineId:guid}", UpdateLine);
         documents.MapDelete("/{documentId:guid}/lines/{lineId:guid}", DeleteLine);
@@ -57,6 +58,25 @@ public static class StockDocumentEndpoints
         InventoryData.AddText(cmd,"@Key",key,100);
         try{var value=await cmd.ExecuteScalarAsync(ct);return value is Guid id?Results.Created($"/api/companies/{companyId}/branches/{branchId}/warehouses/{warehouseId}/stock-documents/{id}",new{id}):Results.NotFound();}
         catch(SqlException ex)when(ex.Number is 2601 or 2627){return Results.Conflict(new{error="رقم المستند أو مفتاح التكرار مستخدم بالفعل داخل الشركة."});}
+    }
+
+    private static async Task<IResult> ListLines(Guid companyId,Guid branchId,Guid warehouseId,Guid documentId,IConfiguration config,CancellationToken ct)
+    {
+        const string sql="""
+            SELECT l.StockDocumentLineId,l.LineNumber,l.ProductId,p.Sku,p.Name,l.UnitId,u.Name,l.Quantity,
+                   l.ConversionToBaseSnapshot,l.BaseQuantity,l.UnitCost,l.LineCost,l.DescriptionSnapshot
+            FROM pos.StockDocumentLines l
+            INNER JOIN pos.StockDocuments d ON d.CompanyId=l.CompanyId AND d.StockDocumentId=l.StockDocumentId
+            INNER JOIN pos.Products p ON p.CompanyId=l.CompanyId AND p.ProductId=l.ProductId
+            INNER JOIN pos.Units u ON u.CompanyId=l.CompanyId AND u.UnitId=l.UnitId
+            WHERE d.CompanyId=@CompanyId AND d.BranchId=@BranchId AND d.WarehouseId=@WarehouseId AND d.StockDocumentId=@DocumentId
+            ORDER BY l.LineNumber;
+            """;
+        await using var cn=new SqlConnection(InventoryData.ConnectionString(config));await cn.OpenAsync(ct);await using var cmd=new SqlCommand(sql,cn);
+        InventoryData.AddGuid(cmd,"@CompanyId",companyId);InventoryData.AddGuid(cmd,"@BranchId",branchId);InventoryData.AddGuid(cmd,"@WarehouseId",warehouseId);InventoryData.AddGuid(cmd,"@DocumentId",documentId);
+        await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();
+        while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetGuid(0),lineNumber=rd.GetInt32(1),productId=rd.GetGuid(2),sku=rd.GetString(3),productName=rd.GetString(4),unitId=rd.GetGuid(5),unitName=rd.GetString(6),quantity=rd.GetDecimal(7),conversionToBase=rd.GetDecimal(8),baseQuantity=rd.GetDecimal(9),unitCost=rd.IsDBNull(10)?(decimal?)null:rd.GetDecimal(10),lineCost=rd.IsDBNull(11)?(decimal?)null:rd.GetDecimal(11),description=rd.IsDBNull(12)?null:rd.GetString(12)});
+        return Results.Ok(rows);
     }
 
     private static async Task<IResult> AddLine(Guid companyId,Guid branchId,Guid warehouseId,Guid documentId,StockDocumentLineInput input,IConfiguration config,CancellationToken ct)
