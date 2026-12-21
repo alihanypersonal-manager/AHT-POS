@@ -33,3 +33,7 @@ dotnet run
 ## Current limitations
 
 This is the initial API host only. Authentication, tenant resolution, EF Core mappings, business endpoints, and automated tests have not yet been implemented. Do not expose this API publicly until authentication and authorization are in place.
+
+## Continuous integration
+
+GitHub Actions validates the frontend TypeScript production build and restores/builds the API on pushes that touch application source, and on pull requests to main.
