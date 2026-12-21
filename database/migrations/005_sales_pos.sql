@@ -42,6 +42,7 @@ EXEC sys.sp_executesql N'UPDATE l SET UnitId=p.UnitId,BaseQuantity=l.Quantity,Li
 
 ALTER TABLE pos.SalesInvoiceLines ALTER COLUMN UnitId uniqueidentifier NOT NULL;
 ALTER TABLE pos.SalesInvoiceLines ADD
+    CONSTRAINT UQ_SalesInvoiceLines_Company_Id UNIQUE (CompanyId,SalesInvoiceLineId),
     CONSTRAINT FK_SalesInvoiceLines_ProductUnit FOREIGN KEY (CompanyId,ProductId,UnitId)
         REFERENCES pos.ProductUnits(CompanyId,ProductId,UnitId),
     CONSTRAINT FK_SalesInvoiceLines_TaxProfile FOREIGN KEY (CompanyId,TaxProfileId)
