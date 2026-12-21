@@ -161,9 +161,9 @@ test "$(jq -n --argjson qty "$final_qty" '$qty == 7')" = "true"
 
 movement_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-movements?productId=$product"
 movement_count="$(curl --silent --show-error --fail-with-body "$movement_url" | jq 'length')"
-test "$movement_count" -eq 6
+test "$movement_count" -eq 7
 movement_sum="$(curl --silent --show-error --fail-with-body "$movement_url" | jq '[.[].quantityDelta] | add')"
-test "$(jq -n --argjson total "$movement_sum" '$total == 19')" = "true"
+test "$(jq -n --argjson total "$movement_sum" '$total == 7')" = "true"
 
 duplicate_key_status="$(status_json "$documents" "$(jq -n --arg no "DUP-$suffix" --arg date "$today" --arg now "$now" --arg key "$receipt_key" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')")"
 test "$duplicate_key_status" = "409"
