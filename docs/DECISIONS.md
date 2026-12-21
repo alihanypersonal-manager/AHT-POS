@@ -62,3 +62,14 @@
 - Restaurant recipe/batch costing scope.
 - Data retention, backup schedule, RPO, and RTO.
 - Whether FIFO or controlled negative stock is required.
+
+
+## 10. Product catalog rules
+- Category codes and unit codes are unique within a company; category parents must belong to the same company and category trees must remain acyclic.
+- Categories with active child categories or active products cannot be deactivated until those dependencies are moved or deactivated.
+- Unit decimal precision is configurable from 0 to 4 places.
+- Every product has one immutable base unit after creation; changing the base unit later is blocked to avoid silently changing the meaning of existing quantities.
+- Product-specific alternate units use ConversionToBase (number of base units per one alternate unit), stored as decimal(19,6); conversion factors must be positive.
+- Product SKU and barcode values are unique within a company. Each product may have multiple barcodes but at most one primary barcode.
+- Product type values: 1 = inventory item, 2 = service, 3 = non-inventory item. TrackInventory remains an explicit flag and must be configured consistently with the product type.
+- Product and catalog records are deactivated rather than hard-deleted; a unit used by an active product cannot be deactivated.
