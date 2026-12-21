@@ -112,7 +112,7 @@ count_line="$(curl --silent --show-error --fail-with-body "$api$counts/$count/li
 curl --silent --show-error --fail-with-body -H 'Content-Type: application/json' -d '{"countedQuantity":20}' -X PUT "$api$counts/$count/lines/$count_line" >/dev/null
 curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/approve" >/dev/null
 curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/approve" >/dev/null
-count_status="$(curl --silent --show-error --fail-with-body "$counts" | jq -r --arg id "$count" '.[] | select(.id==$id) | .status')"
+count_status="$(curl --silent --show-error --fail-with-body "$api$counts" | jq -r --arg id "$count" '.[] | select(.id==$id) | .status')"
 test "$count_status" = "2"
 count_variance="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r '.[0].variance')"
 test "$(jq -n --argjson variance "$count_variance" '$variance == -5')" = "true"
