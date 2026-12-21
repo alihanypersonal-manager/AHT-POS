@@ -139,6 +139,26 @@ curl --silent --show-error --fail-with-body -X POST "$api$documents/$after_count
 source_after_unlock="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
 test "$(jq -n --argjson qty "$source_after_unlock" '$qty == 19')" = "true"
 
+concurrent_a="$(post_json "$documents" "$(jq -n --arg no "CON-A-$suffix" --arg date "$today" --arg now "$now" --arg key "con-a-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+concurrent_b="$(post_json "$documents" "$(jq -n --arg no "CON-B-$suffix" --arg date "$today" --arg now "$now" --arg key "con-b-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$documents/$concurrent_a/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:12,unitCost:null,description:null}')" >/dev/null
+post_json "$documents/$concurrent_b/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:12,unitCost:null,description:null}')" >/dev/null
+post_status() { curl --silent --output "$2" --write-out '%{http_code}' -X POST "$1"; }
+post_status "$api$documents/$concurrent_a/post" /tmp/aht-pos-concurrent-a.json > /tmp/aht-pos-concurrent-a.status &
+pid_a=$!
+post_status "$api$documents/$concurrent_b/post" /tmp/aht-pos-concurrent-b.json > /tmp/aht-pos-concurrent-b.status &
+pid_b=$!
+wait "$pid_a"
+wait "$pid_b"
+status_a="$(cat /tmp/aht-pos-concurrent-a.status)"
+status_b="$(cat /tmp/aht-pos-concurrent-b.status)"
+if ! { [[ "$status_a" = "204" && "$status_b" = "409" ]] || [[ "$status_a" = "409" && "$status_b" = "204" ]]; }; then
+  echo "Concurrent issue statuses were $status_a and $status_b; expected one 204 and one 409." >&2
+  exit 1
+fi
+final_qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+test "$(jq -n --argjson qty "$final_qty" '$qty == 7')" = "true"
+
 movement_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-movements?productId=$product"
 movement_count="$(curl --silent --show-error --fail-with-body "$movement_url" | jq 'length')"
 test "$movement_count" -eq 6
