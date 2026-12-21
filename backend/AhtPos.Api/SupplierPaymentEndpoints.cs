@@ -84,7 +84,17 @@ public static class SupplierPaymentEndpoints
                 WHERE i.CompanyId=@CompanyId AND i.SupplierId=@SupplierId AND i.PurchaseInvoiceId=@InvoiceId AND i.Status=1;
                 """;
             await using var inv=new SqlCommand(invoiceSql,cn,tx);InventoryData.AddGuid(inv,"@CompanyId",companyId);InventoryData.AddGuid(inv,"@SupplierId",supplierId);InventoryData.AddGuid(inv,"@InvoiceId",linkedInvoice);
-            var value=await inv.ExecuteScalarAsync(ct);if(value is null||value is DBNull){await tx.RollbackAsync(ct);return Results.Conflict(new{error="فاتورة المورد غير مرحلة أو غير موجودة."});}outstanding=Convert.ToDecimal(value);
+            var value=await inv.ExecuteScalarAsync(ct);if(value is null||value is DBNull){await tx.RollbackAsync(ct);return Results.Conflict(new{error="فاتورة المورد غير مرحلة أو غير موجودة."});}
+            var invoiceOutstanding=Convert.ToDecimal(value);
+            const string supplierOutstandingSql="""
+                SELECT COALESCE((SELECT SUM(GrandTotal) FROM pos.PurchaseInvoices WHERE CompanyId=@CompanyId AND SupplierId=@SupplierId AND Status=1),0)
+                     -COALESCE((SELECT SUM(GrandTotal) FROM pos.PurchaseReturns WHERE CompanyId=@CompanyId AND SupplierId=@SupplierId AND Status=1),0)
+                     -COALESCE((SELECT SUM(Amount) FROM pos.SupplierPayments WHERE CompanyId=@CompanyId AND SupplierId=@SupplierId AND Status=1),0);
+                """;
+            await using var supplierBalance=new SqlCommand(supplierOutstandingSql,cn,tx);
+            InventoryData.AddGuid(supplierBalance,"@CompanyId",companyId);InventoryData.AddGuid(supplierBalance,"@SupplierId",supplierId);
+            var supplierOutstanding=Convert.ToDecimal(await supplierBalance.ExecuteScalarAsync(ct));
+            outstanding=Math.Min(invoiceOutstanding,supplierOutstanding);
         }
         else
         {
@@ -122,10 +132,13 @@ public static class SupplierPaymentEndpoints
                 UNION ALL
                 SELECT PaymentDate,COALESCE(Reference,CONVERT(nvarchar(50),SupplierPaymentId)),N'دفعة مورد',CONVERT(decimal(19,4),0),Amount,3
                 FROM pos.SupplierPayments WHERE CompanyId=@CompanyId AND SupplierId=@SupplierId AND Status=1
+            ), Running AS(
+                SELECT TransactionDate,Reference,Description,Debit,Credit,SortOrder,
+                       SUM(Debit-Credit) OVER(ORDER BY TransactionDate,SortOrder,Reference ROWS UNBOUNDED PRECEDING) RunningBalance
+                FROM Ledger
             )
-            SELECT TransactionDate,Reference,Description,Debit,Credit,
-                   SUM(Debit-Credit) OVER(ORDER BY TransactionDate,SortOrder,Reference ROWS UNBOUNDED PRECEDING) RunningBalance
-            FROM Ledger
+            SELECT TransactionDate,Reference,Description,Debit,Credit,RunningBalance
+            FROM Running
             WHERE (@From IS NULL OR TransactionDate>=@From) AND (@To IS NULL OR TransactionDate<=@To)
             ORDER BY TransactionDate,SortOrder,Reference;
             """;
