@@ -19,9 +19,13 @@
 ## Phase 1 — Repository and engineering foundation
 - [x] Initialize repository documentation.
 - [ ] Create frontend application scaffold.
-- [ ] Create ASP.NET Core API scaffold.
-- [ ] Configure local development environment.
-- [ ] Add environment configuration and secret handling.
+- [x] Create ASP.NET Core API host scaffold (backend/AhtPos.Api).
+- [x] Add liveness and SQL Server readiness endpoints.
+- [x] Add non-secret configuration template and local setup guide.
+- [x] Add repository ignore rules for local secrets/build output.
+- [ ] Build and run API with .NET 10 SDK; runtime verification pending.
+- [ ] Configure shared local development environment.
+- [ ] Add environment-specific secret handling and deployment configuration.
 - [ ] Add automated build and test workflow.
 - [ ] Add code formatting and static analysis.
 
