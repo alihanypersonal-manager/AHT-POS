@@ -23,7 +23,6 @@
 - [x] Add liveness and SQL Server readiness endpoints.
 - [x] Add non-secret configuration template and local setup guide.
 - [x] Add repository ignore rules for local secrets/build output.
-- [ ] Build and run API with .NET 10 SDK; runtime verification pending.
 - [ ] Configure shared local development environment.
 - [ ] Add environment-specific secret handling and deployment configuration.
 - [ ] Add automated build and test workflow.
@@ -90,7 +89,10 @@
 - [x] Architecture decisions baseline committed (provisional; customer-specific items remain open).
 - [x] Initial SQL Server core schema migration committed; includes company/branch, catalog, sales, payments, stock, accounting, sync, and audit tables.
 - [ ] Migration has not yet been executed against a live SQL Server; runtime validation remains outstanding.
-- [ ] Application code, automated tests, CI/CD, and server deployment are not complete.
+- [x] Initial frontend and backend source scaffolds are committed.
+- [ ] Frontend and backend builds have not yet been run in a project environment.
+- [ ] SQL migration has not yet been executed against SQL Server.
+- [ ] Automated tests, CI/CD, and server deployment are not complete.
 
 ## Verified status at initialization
 - Repository exists and was confirmed accessible.
