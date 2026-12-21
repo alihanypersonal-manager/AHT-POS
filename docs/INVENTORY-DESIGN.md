@@ -1,6 +1,6 @@
 # AHT POS — Inventory Operations Design
 
-**Status:** Implementation design draft for phase 3. It must be validated by SQL Server integration tests before being treated as complete.
+**Status:** Implemented and validated in SQL Server/API integration CI run #85. Production rollout still requires security, operational, and real-world UAT review.
 
 ## 1. Scope
 
