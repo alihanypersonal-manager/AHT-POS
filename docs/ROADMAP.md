@@ -17,7 +17,7 @@
 - [x] Warehouse create, read, update, and deactivate API workflows scoped to CompanyId + BranchId.
 - [x] Enforce company/branch ownership in the existing composite foreign keys and scoped API queries.
 - [x] Frontend Arabic RTL management screens with API integration, selection, validation, edit, and soft-deactivation.
-- [ ] Automated API and tenant-isolation tests.
+- [ ] Verify API smoke suite for company/branch/warehouse CRUD, tenant boundary, and cascading deactivation (script added; CI run #20 pending).
 - [ ] Confirm SQL migration and tenant-integrity smoke tests pass in CI (validator harness added; latest run #15 pending).
 
 ## Phase 2 — Products, categories, units, and barcodes
@@ -115,7 +115,8 @@
 - [x] Phase 1 API endpoints and Arabic RTL management UI are committed.
 - [x] CI run #10 (2026-12-21) passed backend restore/build and frontend typecheck/production build.
 - [x] Latest frontend proxy configuration passed TypeScript typecheck in run #13; its full build and backend job were still running at last check.
-- [ ] Phase 1 API/database integration tests are not yet implemented.
+- [x] SQL migration and database tenant-constraint smoke tests passed in CI run #18.
+- [ ] API CRUD smoke suite was added to CI run #20; final result pending.
 - [ ] SQL migration has not yet passed the new SQL Server CI validator; latest run #15 is pending after fixing a vulnerable transitive package warning in the validator.
 - [ ] No application-level workflow tests or production deployment have been completed.
 
