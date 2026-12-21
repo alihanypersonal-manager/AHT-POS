@@ -69,7 +69,7 @@ public static class StockCountEndpoints
         while(await rd.ReadAsync(ct))
         {
             var counted=rd.IsDBNull(6)?(decimal?)null:rd.GetDecimal(6);var system=rd.GetDecimal(5);
-            rows.Add(new{id=rd.GetGuid(0),productId=rd.GetGuid(1),sku=rd.GetString(2),productName=rd.GetString(3),baseUnit=rd.GetString(4),systemQuantity=system,countedQuantity=counted,variance=counted is decimal q?q-system:null,averageUnitCostSnapshot=rd.GetDecimal(7),isCounted=rd.GetBoolean(8)});
+            rows.Add(new{id=rd.GetGuid(0),productId=rd.GetGuid(1),sku=rd.GetString(2),productName=rd.GetString(3),baseUnit=rd.GetString(4),systemQuantity=system,countedQuantity=counted,variance=counted is decimal q?(decimal?)(q-system):null,averageUnitCostSnapshot=rd.GetDecimal(7),isCounted=rd.GetBoolean(8)});
         }
         return Results.Ok(rows);
     }
