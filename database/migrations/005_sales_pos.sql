@@ -17,9 +17,7 @@ ALTER TABLE pos.SalesInvoices ADD
     Notes nvarchar(500) NULL,
     CustomerNameSnapshot nvarchar(200) NULL;
 
-UPDATE pos.SalesInvoices
-SET IdempotencyKey=CONVERT(nvarchar(36),NEWID())
-WHERE IdempotencyKey IS NULL;
+EXEC sys.sp_executesql N'UPDATE pos.SalesInvoices SET IdempotencyKey=CONVERT(nvarchar(36),NEWID()) WHERE IdempotencyKey IS NULL;';
 
 ALTER TABLE pos.SalesInvoices ALTER COLUMN IdempotencyKey nvarchar(100) NOT NULL;
 ALTER TABLE pos.SalesInvoices ADD
@@ -39,11 +37,7 @@ ALTER TABLE pos.SalesInvoiceLines ADD
     COGSAmount decimal(19,4) NOT NULL CONSTRAINT DF_SalesInvoiceLines_COGSAmount DEFAULT 0,
     DescriptionSnapshot nvarchar(200) NULL;
 
-UPDATE l
-SET UnitId=p.UnitId,BaseQuantity=l.Quantity,LineNet=l.LineTotal-l.TaxAmount,DescriptionSnapshot=p.Name
-FROM pos.SalesInvoiceLines l
-INNER JOIN pos.Products p ON p.CompanyId=l.CompanyId AND p.ProductId=l.ProductId
-WHERE l.UnitId IS NULL;
+EXEC sys.sp_executesql N'UPDATE l SET UnitId=p.UnitId,BaseQuantity=l.Quantity,LineNet=l.LineTotal-l.TaxAmount,DescriptionSnapshot=p.Name FROM pos.SalesInvoiceLines l INNER JOIN pos.Products p ON p.CompanyId=l.CompanyId AND p.ProductId=l.ProductId WHERE l.UnitId IS NULL;';
 
 ALTER TABLE pos.SalesInvoiceLines ALTER COLUMN UnitId uniqueidentifier NOT NULL;
 ALTER TABLE pos.SalesInvoiceLines ADD
@@ -63,15 +57,7 @@ ALTER TABLE pos.Payments ADD
     Status tinyint NOT NULL CONSTRAINT DF_Payments_Status DEFAULT 1,
     PostedAtUtc datetime2(3) NULL;
 
-UPDATE p
-SET CustomerId=i.CustomerId,
-    PaymentMethodCodeSnapshot=m.Code,
-    PaymentMethodNameSnapshot=m.Name,
-    IsCashSnapshot=m.IsCash,
-    PostedAtUtc=p.ReceivedAtUtc
-FROM pos.Payments p
-LEFT JOIN pos.SalesInvoices i ON i.CompanyId=p.CompanyId AND i.SalesInvoiceId=p.SalesInvoiceId
-INNER JOIN pos.PaymentMethods m ON m.CompanyId=p.CompanyId AND m.PaymentMethodId=p.PaymentMethodId;
+EXEC sys.sp_executesql N'UPDATE p SET CustomerId=i.CustomerId,PaymentMethodCodeSnapshot=m.Code,PaymentMethodNameSnapshot=m.Name,IsCashSnapshot=m.IsCash,PostedAtUtc=p.ReceivedAtUtc FROM pos.Payments p LEFT JOIN pos.SalesInvoices i ON i.CompanyId=p.CompanyId AND i.SalesInvoiceId=p.SalesInvoiceId INNER JOIN pos.PaymentMethods m ON m.CompanyId=p.CompanyId AND m.PaymentMethodId=p.PaymentMethodId;';
 
 ALTER TABLE pos.Payments ALTER COLUMN PaymentMethodCodeSnapshot nvarchar(30) NOT NULL;
 ALTER TABLE pos.Payments ALTER COLUMN PaymentMethodNameSnapshot nvarchar(100) NOT NULL;
