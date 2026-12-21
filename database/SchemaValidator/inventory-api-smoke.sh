@@ -107,12 +107,17 @@ count_variance="$(curl --silent --show-error --fail-with-body "$api$counts/$coun
 test "$(jq -n --argjson variance "$count_variance" '$variance == -5')" = "true"
 source_after_count="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
 test "$(jq -n --argjson qty "$source_after_count" '$qty == 20')" = "true"
+after_count_issue="$(post_json "$documents" "$(jq -n --arg no "AFTER-CNT-$suffix" --arg date "$today" --arg now "$now" --arg key "after-count-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$documents/$after_count_issue/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:1,unitCost:null,description:null}')" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$documents/$after_count_issue/post" >/dev/null
+source_after_unlock="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+test "$(jq -n --argjson qty "$source_after_unlock" '$qty == 19')" = "true"
 
 movement_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-movements?productId=$product"
 movement_count="$(curl --silent --show-error --fail-with-body "$movement_url" | jq 'length')"
-test "$movement_count" -eq 3
+test "$movement_count" -eq 6
 movement_sum="$(curl --silent --show-error --fail-with-body "$movement_url" | jq '[.[].quantityDelta] | add')"
-test "$(jq -n --argjson total "$movement_sum" '$total == 30')" = "true"
+test "$(jq -n --argjson total "$movement_sum" '$total == 19')" = "true"
 
 duplicate_key_status="$(status_json "$documents" "$(jq -n --arg no "DUP-$suffix" --arg date "$today" --arg now "$now" --arg key "$receipt_key" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')")"
 test "$duplicate_key_status" = "409"
