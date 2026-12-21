@@ -27,6 +27,7 @@ export default function CatalogManagement() {
   const [barcodeInput, setBarcodeInput] = useState("");
   const [alternateUnitId, setAlternateUnitId] = useState("");
   const [conversion, setConversion] = useState("1");
+  const [unitFactorDraft, setUnitFactorDraft] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -125,6 +126,26 @@ export default function CatalogManagement() {
       setAlternateUnitId(""); setConversion("1"); await refreshSelected();
     }, "تمت إضافة وحدة التحويل.");
   };
+  const updateAlternateUnit = async (unit: ProductUnit) => {
+    await run(async () => {
+      await request(`${base}/products/${selectedProduct}/units/${unit.id}`, {
+        method: "PUT", body: JSON.stringify({ unitId: unit.unitId, conversionToBase: Number(unitFactorDraft[unit.id] ?? unit.conversionToBase) })
+      });
+      await refreshSelected();
+    }, "تم تحديث معامل التحويل.");
+  };
+  const deactivateAlternateUnit = async (unit: ProductUnit) => {
+    await run(async () => {
+      await request(`${base}/products/${selectedProduct}/units/${unit.id}`, { method: "DELETE" });
+      await refreshSelected();
+    }, "تم إيقاف وحدة التحويل.");
+  };
+  const deleteBarcode = async (barcode: Barcode) => {
+    await run(async () => {
+      await request(`${base}/products/${selectedProduct}/barcodes/${barcode.id}`, { method: "DELETE" });
+      await refreshSelected();
+    }, "تم حذف الباركود الإضافي.");
+  };
   const filteredProducts = products.filter(p => !search || [p.sku,p.name,p.primaryBarcode ?? ""].some(x => x.toLowerCase().includes(search.toLowerCase())));
 
   return <section className="catalog-page">
@@ -184,9 +205,9 @@ export default function CatalogManagement() {
           {selectedProduct&&<aside className="product-details">
             <h3>باركود ووحدات المنتج</h3>
             <form className="inline-entry" onSubmit={saveBarcode}><label>باركود جديد<input required value={barcodeInput} onChange={e=>setBarcodeInput(e.target.value)}/></label><button disabled={loading}>إضافة</button></form>
-            <div className="records-list">{barcodes.map(b=><div className="record" key={b.id}><div className="record-main"><strong>{b.barcode}</strong><small>{b.isPrimary?"أساسي":"إضافي"}</small></div>{b.isPrimary&&<span className="state active">أساسي</span>}</div>)}</div>
+            <div className="records-list">{barcodes.map(b=><div className="record" key={b.id}><div className="record-main"><strong>{b.barcode}</strong><small>{b.isPrimary?"أساسي":"إضافي"}</small></div>{b.isPrimary?<span className="state active">أساسي</span>:<button className="text-button danger" onClick={()=>void deleteBarcode(b)}>حذف</button>}</div>)}</div>
             <form className="inline-entry" onSubmit={saveAlternateUnit}><label>وحدة بديلة<select required value={alternateUnitId} onChange={e=>setAlternateUnitId(e.target.value)}><option value="">اختر وحدة</option>{units.filter(u=>u.isActive&&!productUnits.some(pu=>pu.unitId===u.id)).map(u=><option key={u.id} value={u.id}>{u.name}</option>)}</select></label><label>كمية الوحدة الأساسية<input required type="number" min="0.000001" step="0.000001" value={conversion} onChange={e=>setConversion(e.target.value)}/></label><button disabled={loading||!alternateUnitId}>إضافة تحويل</button></form>
-            <div className="records-list">{productUnits.map(u=><div className="record" key={u.id}><div className="record-main"><strong>{u.name} ({u.code})</strong><small>{u.isBaseUnit?"وحدة أساسية":`كل 1 ${u.name} = ${u.conversionToBase} ${units.find(x=>x.id===products.find(p=>p.id===selectedProduct)?.unitId)?.name??"وحدة أساسية"}`}</small></div></div>)}</div>
+            <div className="records-list">{productUnits.map(u=><div className="record" key={u.id}><div className="record-main"><strong>{u.name} ({u.code})</strong><small>{u.isBaseUnit?"وحدة أساسية":`كل 1 ${u.name} = ${u.conversionToBase} ${units.find(x=>x.id===products.find(p=>p.id===selectedProduct)?.unitId)?.name??"وحدة أساسية"}`}</small></div>{!u.isBaseUnit&&<><input className="factor-edit" aria-label={`معامل تحويل ${u.name}`} type="number" min="0.000001" step="0.000001" value={unitFactorDraft[u.id]??String(u.conversionToBase)} onChange={e=>setUnitFactorDraft({...unitFactorDraft,[u.id]:e.target.value})}/><button className="text-button" onClick={()=>void updateAlternateUnit(u)}>حفظ</button><button className="text-button danger" onClick={()=>void deactivateAlternateUnit(u)}>إيقاف</button></>}</div>)}</div>
           </aside>}
         </div>
       </article>
