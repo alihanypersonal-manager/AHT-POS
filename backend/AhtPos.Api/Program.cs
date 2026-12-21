@@ -13,6 +13,12 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.MapOpenApi();
 
+// Business CRUD remains development-only until phase 10 authentication and authorization are complete.
+if (app.Environment.IsDevelopment())
+{
+    app.MapCompanyStructureEndpoints();
+}
+
 app.MapGet("/health/live", () => Results.Ok(new
 {
     status = "healthy",
