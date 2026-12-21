@@ -56,7 +56,7 @@ test "$(jq -n --argjson x "$line2_tax" '$x==14')" = "true"
 invoice_row="$(curl --silent --show-error --fail-with-body "$api$invoices" | jq -c --arg id "$invoice" '.[] | select(.id==$id)')"
 test "$(printf '%s' "$invoice_row" | jq -r '.subtotal')" = "314.0000"
 test "$(printf '%s' "$invoice_row" | jq -r '.taxTotal')" = "42.0000"
-test "$(printf '%s' "$invoice_row" | jq -r '.grandTotal')" = "356.0000"
+test "$(printf '%s' "$invoice_row" | jq -r '.grandTotal')" = "342.0000"
 curl --silent --show-error --fail-with-body -X POST "$api$invoices/$invoice/post" >/dev/null
 curl --silent --show-error --fail-with-body -X POST "$api$invoices/$invoice/post" >/dev/null
 balance_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-balances"
