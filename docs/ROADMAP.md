@@ -18,7 +18,7 @@
 - [x] Enforce company/branch ownership in the existing composite foreign keys and scoped API queries.
 - [x] Frontend Arabic RTL management screens with API integration, selection, validation, edit, and soft-deactivation.
 - [ ] Automated API and tenant-isolation tests.
-- [ ] Execute schema and workflows against SQL Server.
+- [ ] Confirm SQL migration and tenant-integrity smoke tests pass in CI (validator harness added; latest run #15 pending).
 
 ## Phase 2 — Products, categories, units, and barcodes
 - [ ] Category hierarchy and lifecycle.
@@ -116,7 +116,7 @@
 - [x] CI run #10 (2026-12-21) passed backend restore/build and frontend typecheck/production build.
 - [x] Latest frontend proxy configuration passed TypeScript typecheck in run #13; its full build and backend job were still running at last check.
 - [ ] Phase 1 API/database integration tests are not yet implemented.
-- [ ] SQL migration has not been executed against SQL Server.
+- [ ] SQL migration has not yet passed the new SQL Server CI validator; latest run #15 is pending after fixing a vulnerable transitive package warning in the validator.
 - [ ] No application-level workflow tests or production deployment have been completed.
 
 **Security boundary:** Until phase 10 is completed and verified, the application is development/test only and must not be exposed as an unauthenticated production service.
