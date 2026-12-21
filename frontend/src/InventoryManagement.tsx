@@ -55,7 +55,6 @@ export default function InventoryManagement(){
     return (response.status===204?null:response.json()) as Promise<T>;
   };
   const baseWarehouse=companyId&&branchId&&warehouseId?`/api/companies/${companyId}/branches/${branchId}/warehouses/${warehouseId}`:"";
-  const catalog=companyId?`/api/companies/${companyId}/catalog`:"";
   const refreshWarehouse=async()=>{
     if(!baseWarehouse)return;
     const [b,m,d,c]=await Promise.all([
@@ -78,9 +77,9 @@ export default function InventoryManagement(){
     setLoading(true);setError("");setNotice("");
     try{await action();setNotice(message);}catch(e){setError(e instanceof Error?e.message:"حدث خطأ غير متوقع.");}finally{setLoading(false);}
   };
-  useEffect(()=>{void request<Company[]>("/api/companies").then(rows=>{const active=rows.filter(x=>x);setCompanies(active);if(active.length)setCompanyId(active[0].id);}).catch(e=>setError(e.message));},[]);
-  useEffect(()=>{if(!companyId)return;void Promise.all([request<Branch[]>(`/api/companies/${companyId}/branches`),request<Product[]>(`/api/companies/${companyId}/catalog/products`),request<Unit[]>(`/api/companies/${companyId}/catalog/units`)]).then(([b,p,u])=>{setBranches(b.filter(x=>true));setProducts(p.filter(x=>x.isActive&&x.trackInventory));setUnits(u.filter(x=>x.isActive));setBranchId(b[0]?.id??"");}).catch(e=>setError(e.message));},[companyId]);
-  useEffect(()=>{if(!companyId||!branchId)return;void request<Warehouse[]>(`/api/companies/${companyId}/branches/${branchId}/warehouses`).then(rows=>{setWarehouses(rows.filter(x=>true));setWarehouseId(rows[0]?.id??"");}).catch(e=>setError(e.message));},[companyId,branchId]);
+  useEffect(()=>{void request<Company[]>("/api/companies").then(rows=>{setCompanies(rows);if(rows.length)setCompanyId(rows[0].id);}).catch(e=>setError(e.message));},[]);
+  useEffect(()=>{if(!companyId)return;void Promise.all([request<Branch[]>(`/api/companies/${companyId}/branches`),request<Product[]>(`/api/companies/${companyId}/catalog/products`),request<Unit[]>(`/api/companies/${companyId}/catalog/units`)]).then(([b,p,u])=>{setBranches(b);setProducts(p.filter(x=>x.isActive&&x.trackInventory));setUnits(u.filter(x=>x.isActive));setBranchId(b[0]?.id??"");}).catch(e=>setError(e.message));},[companyId]);
+  useEffect(()=>{if(!companyId||!branchId)return;void request<Warehouse[]>(`/api/companies/${companyId}/branches/${branchId}/warehouses`).then(rows=>{setWarehouses(rows);setWarehouseId(rows[0]?.id??"");}).catch(e=>setError(e.message));},[companyId,branchId]);
   useEffect(()=>{if(warehouseId)void refreshWarehouse().catch(e=>setError(e.message));},[companyId,branchId,warehouseId]);
   useEffect(()=>{if(companyId)void refreshTransfers().catch(e=>setError(e.message));},[companyId]);
   useEffect(()=>{if(selectedCount)void refreshCountLines(selectedCount).catch(e=>setError(e.message));},[selectedCount,warehouseId]);
