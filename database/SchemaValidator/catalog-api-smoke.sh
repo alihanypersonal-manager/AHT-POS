@@ -58,8 +58,8 @@ product_update_status="$(status_put "$base/products/$product_id" "{\\"categoryId
 test "$product_update_status" = "204"
 product_unit_update_status="$(status_put "$base/products/$product_id/units/$product_unit_id" "{\\"unitId\\":\\"$unit_carton\\",\\"conversionToBase\\":24}")"
 test "$product_unit_update_status" = "204"
-updated_factor="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/units" | jq -r --arg id "$product_unit_id" '.[] | select(.id == $id) | .conversionToBase')"
-test "$updated_factor" = "24"
+updated_factor_matches="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/units" | jq -r --arg id "$product_unit_id" '.[] | select(.id == $id) | (.conversionToBase == 24)')"
+test "$updated_factor_matches" = "true"
 curl --silent --show-error --fail-with-body -X DELETE "$api$base/products/$product_id/units/$product_unit_id" >/dev/null
 
 post_json "$base/products/$product_id/barcodes" '{"barcode":"622100000001","isPrimary":true}' >/dev/null
