@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${AHT_POS_TEST_CONNECTION_STRING:?AHT_POS_TEST_CONNECTION_STRING is required}"
+export ASPNETCORE_ENVIRONMENT=Development
+export ConnectionStrings__AhtPos="$AHT_POS_TEST_CONNECTION_STRING"
+
+dotnet run --project backend/AhtPos.Api/AhtPos.Api.csproj --configuration Release --no-launch-profile --urls http://127.0.0.1:5081 > /tmp/aht-pos-catalog-api.log 2>&1 &
+API_PID=$!
+cleanup() { kill "$API_PID" 2>/dev/null || true; wait "$API_PID" 2>/dev/null || true; }
+trap cleanup EXIT
+
+ready=0
+for attempt in $(seq 1 45); do
+  if curl --silent --fail http://127.0.0.1:5081/health/live >/dev/null; then ready=1; break; fi
+  sleep 2
+done
+if [ "$ready" -ne 1 ]; then cat /tmp/aht-pos-catalog-api.log; exit 1; fi
+
+api=http://127.0.0.1:5081
+suffix="$(date +%s)-$RANDOM"
+post_json() {
+  curl --silent --show-error --fail-with-body -H 'Content-Type: application/json' -d "$2" "$api$1"
+}
+status_json() {
+  curl --silent --output /tmp/aht-pos-catalog-response.json --write-out '%{http_code}' \
+    --silent --show-error -H 'Content-Type: application/json' -d "$3" "$api$1"
+}
+company_a="$(post_json /api/companies "{\"code\":\"CAT-$suffix\",\"name\":\"Catalog Company\",\"currencyCode\":\"EGP\",\"timeZoneId\":\"Egypt Standard Time\"}" | jq -r '.id')"
+company_b="$(post_json /api/companies "{\"code\":\"CATB-$suffix\",\"name\":\"Other Catalog Company\",\"currencyCode\":\"EGP\",\"timeZoneId\":\"Egypt Standard Time\"}" | jq -r '.id')"
+base="/api/companies/$company_a/catalog"
+category_root="$(post_json "$base/categories" '{"code":"FOOD","name":"Food","parentCategoryId":null}' | jq -r '.id')"
+category_child="$(post_json "$base/categories" "{\"code\":\"DRINKS\",\"name\":\"Drinks\",\"parentCategoryId\":\"$category_root\"}" | jq -r '.id')"
+
+cycle_status="$(status_json "$base/categories/$category_root" '{"code":"FOOD","name":"Food","parentCategoryId":"'"$category_child"'"}')"
+test "$cycle_status" = "400"
+
+unit_piece="$(post_json "$base/units" '{"code":"PCS","name":"Piece","decimalPlaces":0}' | jq -r '.id')"
+unit_carton="$(post_json "$base/units" '{"code":"CTN","name":"Carton","decimalPlaces":0}' | jq -r '.id')"
+product_body="{\"categoryId\":\"$category_child\",\"unitId\":\"$unit_piece\",\"taxProfileId\":null,\"sku\":\"SKU-$suffix\",\"name\":\"Water Bottle\",\"description\":\"500 ml bottle\",\"productType\":1,\"trackInventory\":true}"
+product_id="$(post_json "$base/products" "$product_body" | jq -r '.id')"
+
+product_unit_body="{\"unitId\":\"$unit_carton\",\"conversionToBase\":12}"
+post_json "$base/products/$product_id/units" "$product_unit_body" >/dev/null
+unit_count="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/units" | jq 'length')"
+test "$unit_count" -eq 2
+
+post_json "$base/products/$product_id/barcodes" '{"barcode":"622100000001","isPrimary":true}' >/dev/null
+post_json "$base/products/$product_id/barcodes" '{"barcode":"622100000002","isPrimary":true}' >/dev/null
+primary_count="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/barcodes" | jq '[.[] | select(.isPrimary == true)] | length')"
+test "$primary_count" -eq 1
+
+second_product_body="{\"categoryId\":null,\"unitId\":\"$unit_piece\",\"taxProfileId\":null,\"sku\":\"SKU2-$suffix\",\"name\":\"Second Product\",\"description\":null,\"productType\":1,\"trackInventory\":true}"
+second_product="$(post_json "$base/products" "$second_product_body" | jq -r '.id')"
+duplicate_barcode_status="$(status_json "$base/products/$second_product/barcodes" '{"barcode":"622100000002","isPrimary":true}')"
+test "$duplicate_barcode_status" = "409"
+
+cross_tenant_product_body="{\"categoryId\":null,\"unitId\":\"$unit_piece\",\"taxProfileId\":null,\"sku\":\"CROSS-$suffix\",\"name\":\"Cross Tenant\",\"description\":null,\"productType\":1,\"trackInventory\":true}"
+cross_tenant_status="$(status_json "/api/companies/$company_b/catalog/products" "$cross_tenant_product_body")"
+test "$cross_tenant_status" = "400"
+
+category_in_use_status="$(curl --silent --output /tmp/aht-pos-category-response.json --write-out '%{http_code}' -X DELETE "$api$base/categories/$category_child")"
+test "$category_in_use_status" = "409"
+unit_in_use_status="$(curl --silent --output /tmp/aht-pos-unit-response.json --write-out '%{http_code}' -X DELETE "$api$base/units/$unit_piece")"
+test "$unit_in_use_status" = "409"
+
+curl --silent --show-error --fail-with-body -X DELETE "$api$base/products/$product_id" >/dev/null
+curl --silent --show-error --fail-with-body -X DELETE "$api$base/products/$second_product" >/dev/null
+
+echo "Catalog API smoke tests passed: category hierarchy/cycle guard, unit precision and conversion, product CRUD, barcode uniqueness/primary, tenant isolation, and in-use lifecycle guards."
