@@ -146,6 +146,20 @@ public static class StockCountEndpoints
         var header=await ReadHeader(cn,tx,companyId,branchId,warehouseId,countId,ct);
         if(header is null){await tx.RollbackAsync(ct);return Results.NotFound();}
         if(header.Value.Status!=1){await tx.RollbackAsync(ct);return Results.Conflict(new{error="إدخال الكميات متاح بعد تقديم الجرد فقط."});}
+        const string precisionSql="""
+            SELECT u.DecimalPlaces
+            FROM pos.StockCountLines l
+            INNER JOIN pos.Products p ON p.CompanyId=l.CompanyId AND p.ProductId=l.ProductId
+            INNER JOIN pos.Units u ON u.CompanyId=p.CompanyId AND u.UnitId=p.UnitId
+            WHERE l.CompanyId=@CompanyId AND l.StockCountId=@CountId AND l.StockCountLineId=@LineId;
+            """;
+        await using(var precisionCmd=new SqlCommand(precisionSql,cn,tx))
+        {
+            InventoryData.AddGuid(precisionCmd,"@CompanyId",companyId);InventoryData.AddGuid(precisionCmd,"@CountId",countId);InventoryData.AddGuid(precisionCmd,"@LineId",lineId);
+            var precision=await precisionCmd.ExecuteScalarAsync(ct);
+            if(precision is not byte decimalPlaces){await tx.RollbackAsync(ct);return Results.NotFound();}
+            if(input.CountedQuantity!=InventoryData.RoundQuantity(input.CountedQuantity,decimalPlaces)){await tx.RollbackAsync(ct);return Results.BadRequest(new{error=$"هذه الوحدة تسمح بحد أقصى {decimalPlaces} منازل عشرية."});}
+        }
         await using var cmd=new SqlCommand("UPDATE pos.StockCountLines SET CountedQuantity=@CountedQuantity,IsCounted=1 WHERE CompanyId=@CompanyId AND StockCountId=@CountId AND StockCountLineId=@LineId;",cn,tx);
         InventoryData.AddGuid(cmd,"@CompanyId",companyId);InventoryData.AddGuid(cmd,"@CountId",countId);InventoryData.AddGuid(cmd,"@LineId",lineId);InventoryData.AddDecimal(cmd,"@CountedQuantity",input.CountedQuantity);
         if(await cmd.ExecuteNonQueryAsync(ct)==0){await tx.RollbackAsync(ct);return Results.NotFound();}
