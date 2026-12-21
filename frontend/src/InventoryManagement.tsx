@@ -55,6 +55,7 @@ export default function InventoryManagement(){
     if(!response.ok){const body=await response.json().catch(()=>null);throw new Error(body?.error??body?.title??`فشل الطلب (HTTP ${response.status})`);}
     return (response.status===204?null:response.json()) as Promise<T>;
   };
+  const catalog=companyId?`/api/companies/${companyId}/catalog`:"";
   const baseWarehouse=companyId&&branchId&&warehouseId?`/api/companies/${companyId}/branches/${branchId}/warehouses/${warehouseId}`:"";
   const refreshWarehouse=async()=>{
     if(!baseWarehouse)return;
@@ -78,7 +79,7 @@ export default function InventoryManagement(){
     setLoading(true);setError("");setNotice("");
     try{await action();setNotice(message);}catch(e){setError(e instanceof Error?e.message:"حدث خطأ غير متوقع.");}finally{setLoading(false);}
   };
-  useEffect(()=>{void request<Company[]>("/api/companies").then(rows=>{setCompanies(rows);if(rows.length)setCompanyId(rows[0].id);}).catch(e=>setError(e.message));},[]);
+  useEffect(()=>{void request<Company[]>("/api/companies").then(rows=>{const active=rows.filter(x=>x.isActive);setCompanies(active);if(active.length)setCompanyId(active[0].id);}).catch(e=>setError(e.message));},[]);
   useEffect(()=>{if(!companyId)return;void Promise.all([request<Branch[]>(`/api/companies/${companyId}/branches`),request<Product[]>(`/api/companies/${companyId}/catalog/products`), ]).then(([b,p])=>{const activeBranches=b.filter(x=>x.isActive);setBranches(activeBranches);setProducts(p.filter(x=>x.isActive&&x.trackInventory));setBranchId(activeBranches[0]?.id??"");}).catch(e=>setError(e.message));},[companyId]);
   useEffect(()=>{if(!companyId||!branchId)return;void request<Warehouse[]>(`/api/companies/${companyId}/branches/${branchId}/warehouses`).then(rows=>{const active=rows.filter(x=>x.isActive);setWarehouses(active);setWarehouseId(active[0]?.id??"");}).catch(e=>setError(e.message));},[companyId,branchId]);
   useEffect(()=>{if(warehouseId)void refreshWarehouse().catch(e=>setError(e.message));},[companyId,branchId,warehouseId]);
@@ -133,9 +134,9 @@ export default function InventoryManagement(){
     <section className="welcome"><p className="eyebrow">PHASE 03 · INVENTORY</p><h1>إدارة المخزون والحركات والجرد</h1><p className="intro">إضافة وصرف وتحويل وجرد، مع تكلفة متوسطة مرجحة وسجل حركات غير قابل للتعديل بعد الترحيل.</p><div className="welcome-meta"><span>منع الرصيد السالب</span><span>متوسط تكلفة مرجح</span><span>ترحيل ذري</span></div></section>
     {error&&<div className="alert error" role="alert">{error}</div>}{notice&&<div className="alert success" role="status">{notice}</div>}{loading&&<p className="loading">جارٍ تنفيذ العملية…</p>}
     <div className="inventory-selectors">
-      <label>الشركة<select value={companyId} onChange={e=>{setCompanyId(e.target.value);setBranchId("");setWarehouseId("");}}>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-      <label>الفرع<select value={branchId} onChange={e=>{setBranchId(e.target.value);setWarehouseId("");}}>{branches.map(x=><option key={x.id} value={x.id}>{x.name} ({x.code})</option>)}</select></label>
-      <label>المخزن<select value={warehouseId} onChange={e=>setWarehouseId(e.target.value)}>{warehouses.map(x=><option key={x.id} value={x.id}>{x.name} ({x.code})</option>)}</select></label>
+      <label>الشركة<select value={companyId} onChange={e=>{setCompanyId(e.target.value);setBranchId("");setWarehouseId("");setSelectedCount("");setCountLines([]);}}>{companies.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      <label>الفرع<select value={branchId} onChange={e=>{setBranchId(e.target.value);setWarehouseId("");setSelectedCount("");setCountLines([]);}}>{branches.map(x=><option key={x.id} value={x.id}>{x.name} ({x.code})</option>)}</select></label>
+      <label>المخزن<select value={warehouseId} onChange={e=>{setWarehouseId(e.target.value);setSelectedCount("");setCountLines([]);}}>{warehouses.map(x=><option key={x.id} value={x.id}>{x.name} ({x.code})</option>)}</select></label>
     </div>
     <nav className="inventory-tabs">{([["balances","الأرصدة"],["documents","إضافة وصرف"],["transfers","تحويلات"],["counts","الجرد"],["movements","سجل الحركات"]] as const).map(([key,label])=><button key={key} className={activeTab===key?"active":""} onClick={()=>setActiveTab(key)}>{label}</button>)}</nav>
     {activeTab==="balances"&&<article className="panel"><div className="panel-heading"><div><p className="eyebrow">ON-HAND</p><h2>أرصدة المخزون</h2></div><span>{filteredBalances.length} صنف</span></div><input className="inventory-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث بالاسم أو SKU"/><div className="records-list">{filteredBalances.map(x=><div className="record" key={x.productId}><div className="record-main"><strong>{x.productName}</strong><small>{x.sku} · {x.baseUnit}</small></div><div className="inventory-numbers"><strong>{x.quantityOnHand}</strong><small>متوسط التكلفة {x.averageUnitCost.toFixed(4)} · القيمة {x.inventoryValue.toFixed(2)} ج.م</small></div></div>)}{!filteredBalances.length&&<p className="empty">لا توجد أرصدة مسجلة لهذا المخزن.</p>}</div></article>}
