@@ -9,10 +9,12 @@
 - [x] Record initial technology direction.
 - [x] Create initial requirements baseline.
 - [x] Record initial architecture and database domains.
-- [ ] Validate open architecture decisions.
+- [x] Record provisional architecture decisions and implementation defaults (docs/DECISIONS.md).
 - [x] Produce detailed logical ERD baseline (docs/ERD.md).
-- [ ] Review and resolve ERD design decisions.
-- [ ] Produce physical SQL Server ERD and data dictionary.
+- [x] Resolve first-release defaults for costing, offline numbering, tenant isolation, and accounting controls.
+- [x] Draft initial physical SQL Server core schema migration (database/migrations/001_initial_core.sql).
+- [ ] Validate schema by executing migration on SQL Server and reviewing generated constraints/indexes.
+- [ ] Complete physical data dictionary and customer-specific design review.
 
 ## Phase 1 — Repository and engineering foundation
 - [x] Initialize repository documentation.
@@ -81,7 +83,10 @@
 
 ## Current verified status
 - [x] Repository documentation and detailed logical ERD are committed to main.
-- [ ] Physical SQL Server schema and migrations are not yet implemented.
+- [x] Architecture decisions baseline committed (provisional; customer-specific items remain open).
+- [x] Initial SQL Server core schema migration committed; includes company/branch, catalog, sales, payments, stock, accounting, sync, and audit tables.
+- [ ] Migration has not yet been executed against a live SQL Server; runtime validation remains outstanding.
+- [ ] Application code, automated tests, CI/CD, and server deployment are not complete.
 
 ## Verified status at initialization
 - Repository exists and was confirmed accessible.
