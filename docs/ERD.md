@@ -54,7 +54,13 @@ erDiagram
     SUPPLIERS ||--o{ PURCHASE_INVOICES : supplies
     PURCHASE_INVOICES ||--|{ PURCHASE_INVOICE_LINES : contains
     PRODUCTS ||--o{ PURCHASE_INVOICE_LINES : purchased
+    PRODUCT_UNITS ||--o{ PURCHASE_INVOICE_LINES : invoiced_unit
     PURCHASE_INVOICES ||--o{ SUPPLIER_PAYMENTS : paid_by
+    SUPPLIERS ||--o{ SUPPLIER_PAYMENTS : receives_payment
+    SUPPLIERS ||--o{ PURCHASE_RETURNS : receives_return
+    PURCHASE_RETURNS ||--|{ PURCHASE_RETURN_LINES : contains
+    PRODUCTS ||--o{ PURCHASE_RETURN_LINES : returned_item
+    PURCHASE_INVOICES o|--o{ PURCHASE_RETURNS : credited_by
     COMPANIES ||--o{ ACCOUNTS : defines
     COMPANIES ||--o{ FISCAL_PERIODS : closes
     JOURNAL_ENTRIES ||--|{ JOURNAL_ENTRY_LINES : contains
@@ -119,9 +125,11 @@ erDiagram
 |---|---|---|
 | Customers | CustomerId | CompanyId, Code, Name, Phone, IsActive |
 | Suppliers | SupplierId | CompanyId, Code, Name, Phone, IsActive |
-| PurchaseInvoices | PurchaseInvoiceId | CompanyId, BranchId, WarehouseId, SupplierId, DocumentNo, Status, Subtotal, TaxTotal, GrandTotal |
-| PurchaseInvoiceLines | PurchaseInvoiceLineId | CompanyId, PurchaseInvoiceId, ProductId, Quantity, UnitCost, TaxRateSnapshot, LineTotal |
-| SupplierPayments | SupplierPaymentId | CompanyId, SupplierId, PurchaseInvoiceId nullable, Amount, PaymentMethodId, ClientOperationId |
+| PurchaseInvoices | PurchaseInvoiceId | CompanyId, BranchId, WarehouseId, SupplierId, DocumentNo, SupplierInvoiceNo, BusinessDate, DueDate, Status, Subtotal, DiscountTotal, TaxTotal, GrandTotal, IdempotencyKey |
+| PurchaseInvoiceLines | PurchaseInvoiceLineId | CompanyId, PurchaseInvoiceId, ProductId, UnitId, Quantity, ConversionToBaseSnapshot, BaseQuantity, UnitCost, DiscountAmount, TaxRateSnapshot, TaxInclusiveSnapshot, TaxAmount, LineNet, LineTotal |
+| SupplierPayments | SupplierPaymentId | CompanyId, SupplierId, optional PurchaseInvoiceId, PaymentMethodId, PaymentDate, Amount, Reference, Status, IdempotencyKey |
+| PurchaseReturns | PurchaseReturnId | CompanyId, BranchId, WarehouseId, SupplierId, optional PurchaseInvoiceId, DocumentNo, Status, Subtotal, TaxTotal, GrandTotal, IdempotencyKey |
+| PurchaseReturnLines | PurchaseReturnLineId | CompanyId, PurchaseReturnId, optional PurchaseInvoiceLineId, ProductId, UnitId, Quantity, ConversionToBaseSnapshot, BaseQuantity, ReturnUnitPrice, TaxRateSnapshot, TaxAmount, LineNet, LineTotal |
 | StockDocuments | StockDocumentId | CompanyId, BranchId, WarehouseId, DocumentType (1 receipt / 2 issue), DocumentNo, Status, BusinessDate, OccurredAtUtc, IdempotencyKey, PostedAtUtc |
 | StockDocumentLines | StockDocumentLineId | CompanyId, StockDocumentId, ProductId, UnitId, Quantity, ConversionToBaseSnapshot, BaseQuantity, UnitCost, LineCost |
 | StockTransfers | StockTransferId | CompanyId, FromBranchId, FromWarehouseId, ToBranchId, ToWarehouseId, DocumentNo, Status, IdempotencyKey, PostedAtUtc |
