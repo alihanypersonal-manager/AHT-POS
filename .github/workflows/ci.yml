@@ -82,3 +82,7 @@ jobs:
         env:
           AHT_POS_TEST_CONNECTION_STRING: ${{ format('Server=localhost,1433;Database=master;User Id=sa;Password=AhtPos_CI_{0}_Pass!;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5', github.run_id) }}
         run: bash database/SchemaValidator/catalog-api-smoke.sh
+      - name: Smoke test inventory API
+        env:
+          AHT_POS_TEST_CONNECTION_STRING: ${{ format('Server=localhost,1433;Database=master;User Id=sa;Password=AhtPos_CI_{0}_Pass!;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5', github.run_id) }}
+        run: bash database/SchemaValidator/inventory-api-smoke.sh
