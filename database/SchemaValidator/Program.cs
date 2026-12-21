@@ -2,8 +2,9 @@ using Microsoft.Data.SqlClient;
 
 var connectionString = Environment.GetEnvironmentVariable("AHT_POS_TEST_CONNECTION_STRING")
     ?? throw new InvalidOperationException("AHT_POS_TEST_CONNECTION_STRING is required.");
-var migrationPath = args.Length > 0 ? args[0] : "database/migrations/001_initial_core.sql";
-var migration = await File.ReadAllTextAsync(migrationPath);
+var migrationPaths = args.Length > 0
+    ? args
+    : new[] { "database/migrations/001_initial_core.sql", "database/migrations/002_product_catalog.sql" };
 
 await using var connection = new SqlConnection(connectionString);
 for (var attempt = 1; ; attempt++)
@@ -20,13 +21,15 @@ for (var attempt = 1; ; attempt++)
 }
 
 Console.WriteLine("SQL Server connection established.");
-await using (var command = connection.CreateCommand())
+foreach (var migrationPath in migrationPaths)
 {
+    var migration = await File.ReadAllTextAsync(migrationPath);
+    await using var command = connection.CreateCommand();
     command.CommandTimeout = 180;
     command.CommandText = migration;
     await command.ExecuteNonQueryAsync();
+    Console.WriteLine($"Migration {Path.GetFileName(migrationPath)} executed successfully.");
 }
-Console.WriteLine("Migration 001 executed successfully.");
 
 // The migration sets XACT_ABORT ON for its own atomic execution; disable it for expected constraint-error assertions.
 await using (var sessionOptions = connection.CreateCommand())
