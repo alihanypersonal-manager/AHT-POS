@@ -25,5 +25,10 @@ export default defineConfig({
       }
     })
   ],
-  server: { port: 5173 }
+  server: {
+    port: 5173,
+    proxy: {
+      "/api": { target: process.env.AHT_POS_API_URL ?? "http://localhost:5000", changeOrigin: true }
+    }
+  }
 });
