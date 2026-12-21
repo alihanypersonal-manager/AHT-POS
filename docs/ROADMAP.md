@@ -18,7 +18,7 @@
 
 ## Phase 1 — Repository and engineering foundation
 - [x] Initialize repository documentation.
-- [ ] Create frontend application scaffold.
+- [x] Create frontend application scaffold (React + TypeScript + Vite; build verified by CI).
 - [x] Create ASP.NET Core API host scaffold (backend/AhtPos.Api).
 - [x] Add liveness and SQL Server readiness endpoints.
 - [x] Add non-secret configuration template and local setup guide.
@@ -26,7 +26,7 @@
 - [ ] Configure shared local development environment.
 - [ ] Add environment-specific secret handling and deployment configuration.
 - [x] Add GitHub Actions workflow for frontend typecheck/build and backend restore/build.
-- [ ] Obtain a successful CI run for both jobs.
+- [ ] Obtain a successful CI run for both jobs (frontend job passed; backend restore previously failed on vulnerable transitive dependencies; patched package versions and rerun pending).
 - [ ] Add automated unit/integration tests.
 - [ ] Add code formatting and static analysis.
 
@@ -92,7 +92,7 @@
 - [x] Initial SQL Server core schema migration committed; includes company/branch, catalog, sales, payments, stock, accounting, sync, and audit tables.
 - [ ] Migration has not yet been executed against a live SQL Server; runtime validation remains outstanding.
 - [x] Initial frontend and backend source scaffolds are committed.
-- [ ] CI workflow has been triggered; first corrected run is still in progress, so build success is not yet confirmed.
+- [ ] Latest CI rerun after dependency security updates is queued; frontend build/typecheck passed in the previous corrected run, backend restore failed due to vulnerable transitive package versions.
 - [ ] SQL migration has not yet been executed against SQL Server.
 - [ ] Automated tests, CI/CD, and server deployment are not complete.
 
