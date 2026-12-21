@@ -71,6 +71,43 @@ avg="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg 
 test "$(jq -n --argjson qty "$qty" '$qty == 30')" = "true"
 test "$(jq -n --argjson avg "$avg" '$avg == 10.5')" = "true"
 
+transfers="/api/companies/$company/stock-transfers"
+transfer="$(post_json "$transfers" "$(jq -n --arg fb "$branch" --arg fw "$warehouse" --arg tb "$branch" --arg tw "$other_warehouse" --arg no "TR-$suffix" --arg date "$today" --arg now "$now" --arg key "transfer-$suffix" '{fromBranchId:$fb,fromWarehouseId:$fw,toBranchId:$tb,toWarehouseId:$tw,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Warehouse transfer",idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$transfers/$transfer/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:5,description:"Transfer five"}')" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$transfers/$transfer/post" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$transfers/$transfer/post" >/dev/null
+source_qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+destination_url="$api/api/companies/$company/branches/$branch/warehouses/$other_warehouse/stock-balances"
+destination_qty="$(curl --silent --show-error --fail-with-body "$destination_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+destination_avg="$(curl --silent --show-error --fail-with-body "$destination_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .averageUnitCost')"
+test "$(jq -n --argjson qty "$source_qty" '$qty == 25')" = "true"
+test "$(jq -n --argjson qty "$destination_qty" '$qty == 5')" = "true"
+test "$(jq -n --argjson avg "$destination_avg" '$avg == 10.5')" = "true"
+
+overtransfer="$(post_json "$transfers" "$(jq -n --arg fb "$branch" --arg fw "$warehouse" --arg tb "$branch" --arg tw "$other_warehouse" --arg no "OT-$suffix" --arg date "$today" --arg now "$now" --arg key "over-transfer-$suffix" '{fromBranchId:$fb,fromWarehouseId:$fw,toBranchId:$tb,toWarehouseId:$tw,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$transfers/$overtransfer/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:100,description:null}')" >/dev/null
+overtransfer_status="$(curl --silent --output /tmp/aht-pos-overtransfer.json --write-out '%{http_code}' -X POST "$api$transfers/$overtransfer/post")"
+test "$overtransfer_status" = "409"
+
+counts="/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-counts"
+count="$(post_json "$counts" "$(jq -n --arg no "CNT-$suffix" --arg date "$today" --arg key "count-$suffix" '{documentNo:$no,businessDate:$date,notes:"Cycle count",idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$counts/$count/lines" "$(jq -n --arg product "$product" '{productId:$product}')" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/submit" >/dev/null
+locked_issue="$(post_json "$documents" "$(jq -n --arg no "LOCK-$suffix" --arg date "$today" --arg now "$now" --arg key "locked-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$documents/$locked_issue/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:1,unitCost:null,description:null}')" >/dev/null
+locked_post_status="$(curl --silent --output /tmp/aht-pos-count-lock.json --write-out '%{http_code}' -X POST "$api$documents/$locked_issue/post")"
+test "$locked_post_status" = "409"
+count_line="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r '.[0].id')"
+curl --silent --show-error --fail-with-body -H 'Content-Type: application/json' -d '{"countedQuantity":20}' -X PUT "$api$counts/$count/lines/$count_line" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/approve" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/approve" >/dev/null
+count_status="$(curl --silent --show-error --fail-with-body "$counts" | jq -r --arg id "$count" '.[] | select(.id==$id) | .status')"
+test "$count_status" = "2"
+count_variance="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r '.[0].variance')"
+test "$(jq -n --argjson variance "$count_variance" '$variance == -5')" = "true"
+source_after_count="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+test "$(jq -n --argjson qty "$source_after_count" '$qty == 20')" = "true"
+
 movement_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-movements?productId=$product"
 movement_count="$(curl --silent --show-error --fail-with-body "$movement_url" | jq 'length')"
 test "$movement_count" -eq 3
