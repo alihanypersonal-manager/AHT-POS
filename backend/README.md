@@ -32,7 +32,7 @@ dotnet run
 
 ## Current limitations
 
-This is the initial API host only. Authentication, tenant resolution, EF Core mappings, business endpoints, and automated tests have not yet been implemented. Do not expose this API publicly until authentication and authorization are in place.
+This API currently uses parameterized Microsoft.Data.SqlClient commands against the committed SQL Server schema. Development-only CRUD endpoints are available for companies, branches, and warehouses under /api/companies. These routes are mapped only when ASP.NET Core runs in the Development environment; they have no authentication yet and must never be exposed publicly or used with real customer data. Authentication and authorization are deliberately deferred to phase 10. The API does not run database migrations automatically; apply reviewed SQL migration files explicitly.
 
 ## Continuous integration
 
