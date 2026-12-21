@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euxo pipefail
+set -euo pipefail
 
 : "${AHT_POS_TEST_CONNECTION_STRING:?AHT_POS_TEST_CONNECTION_STRING is required}"
 export ASPNETCORE_ENVIRONMENT=Development
@@ -48,16 +48,36 @@ product_unit_body="{\"unitId\":\"$unit_carton\",\"conversionToBase\":12}"
 post_json "$base/products/$product_id/units" "$product_unit_body" >/dev/null
 unit_count="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/units" | jq 'length')"
 test "$unit_count" -eq 2
+product_unit_id="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/units" | jq -r --arg id "$unit_carton" '.[] | select(.unitId == $id) | .id')"
+
+category_update_status="$(status_put "$base/categories/$category_child" '{"code":"DRINKS","name":"Beverages","parentCategoryId":"'"$category_root"'"}')"
+test "$category_update_status" = "204"
+unit_update_status="$(status_put "$base/units/$unit_carton" '{"code":"CTN","name":"Carton Updated","decimalPlaces":0}')"
+test "$unit_update_status" = "204"
+product_update_status="$(status_put "$base/products/$product_id" "{\\"categoryId\\":\\"$category_child\\",\\"unitId\\":\\"$unit_piece\\",\\"taxProfileId\\":null,\\"sku\\":\\"SKU-$suffix\\",\\"name\\":\\"Updated Water Bottle\\",\\"description\\":\\"Updated description\\",\\"productType\\":1,\\"trackInventory\\":true}")"
+test "$product_update_status" = "204"
+product_unit_update_status="$(status_put "$base/products/$product_id/units/$product_unit_id" "{\\"unitId\\":\\"$unit_carton\\",\\"conversionToBase\\":24}")"
+test "$product_unit_update_status" = "204"
+updated_factor="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/units" | jq -r --arg id "$product_unit_id" '.[] | select(.id == $id) | .conversionToBase')"
+test "$updated_factor" = "24"
+curl --silent --show-error --fail-with-body -X DELETE "$api$base/products/$product_id/units/$product_unit_id" >/dev/null
 
 post_json "$base/products/$product_id/barcodes" '{"barcode":"622100000001","isPrimary":true}' >/dev/null
 post_json "$base/products/$product_id/barcodes" '{"barcode":"622100000002","isPrimary":true}' >/dev/null
 primary_count="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/barcodes" | jq '[.[] | select(.isPrimary == true)] | length')"
 test "$primary_count" -eq 1
+secondary_barcode_id="$(curl --silent --show-error --fail-with-body "$api$base/products/$product_id/barcodes" | jq -r '.[] | select(.barcode == "622100000001") | .id')"
+curl --silent --show-error --fail-with-body -X DELETE "$api$base/products/$product_id/barcodes/$secondary_barcode_id" >/dev/null
 
 second_product_body="{\"categoryId\":null,\"unitId\":\"$unit_piece\",\"taxProfileId\":null,\"sku\":\"SKU2-$suffix\",\"name\":\"Second Product\",\"description\":null,\"productType\":1,\"trackInventory\":true}"
 second_product="$(post_json "$base/products" "$second_product_body" | jq -r '.id')"
 duplicate_barcode_status="$(status_json "$base/products/$second_product/barcodes" '{"barcode":"622100000002","isPrimary":true}')"
 test "$duplicate_barcode_status" = "409"
+duplicate_sku_status="$(status_json "$base/products" "$product_body")"
+test "$duplicate_sku_status" = "409"
+invalid_service_body="{\\"categoryId\\":null,\\"unitId\\":\\"$unit_piece\\",\\"taxProfileId\\":null,\\"sku\\":\\"SERVICE-$suffix\\",\\"name\\":\\"Invalid Service\\",\\"description\\":null,\\"productType\\":2,\\"trackInventory\\":true}"
+invalid_service_status="$(status_json "$base/products" "$invalid_service_body")"
+test "$invalid_service_status" = "400"
 
 cross_tenant_product_body="{\"categoryId\":null,\"unitId\":\"$unit_piece\",\"taxProfileId\":null,\"sku\":\"CROSS-$suffix\",\"name\":\"Cross Tenant\",\"description\":null,\"productType\":1,\"trackInventory\":true}"
 cross_tenant_status="$(status_json "/api/companies/$company_b/catalog/products" "$cross_tenant_product_body")"
