@@ -50,6 +50,7 @@ CREATE TABLE pos.Warehouses (
     RowVersion rowversion NOT NULL,
     CONSTRAINT PK_Warehouses PRIMARY KEY (WarehouseId),
     CONSTRAINT UQ_Warehouses_Company_Warehouse UNIQUE (CompanyId, WarehouseId),
+    CONSTRAINT UQ_Warehouses_Company_Branch_Warehouse UNIQUE (CompanyId, BranchId, WarehouseId),
     CONSTRAINT UQ_Warehouses_Code UNIQUE (CompanyId, BranchId, Code),
     CONSTRAINT FK_Warehouses_Branch FOREIGN KEY (CompanyId, BranchId) REFERENCES pos.Branches(CompanyId, BranchId)
 );
@@ -207,7 +208,7 @@ CREATE TABLE pos.SalesInvoices (
     CONSTRAINT UQ_SalesInvoices_Company_Id UNIQUE (CompanyId, SalesInvoiceId),
     CONSTRAINT UQ_SalesInvoices_DocumentNo UNIQUE (CompanyId, BranchId, DocumentNo),
     CONSTRAINT FK_SalesInvoices_Branch FOREIGN KEY (CompanyId, BranchId) REFERENCES pos.Branches(CompanyId, BranchId),
-    CONSTRAINT FK_SalesInvoices_Warehouse FOREIGN KEY (CompanyId, WarehouseId) REFERENCES pos.Warehouses(CompanyId, WarehouseId),
+    CONSTRAINT FK_SalesInvoices_Warehouse FOREIGN KEY (CompanyId, BranchId, WarehouseId) REFERENCES pos.Warehouses(CompanyId, BranchId, WarehouseId),
     CONSTRAINT FK_SalesInvoices_Customer FOREIGN KEY (CompanyId, CustomerId) REFERENCES pos.Customers(CompanyId, CustomerId),
     CONSTRAINT CK_SalesInvoices_Status CHECK (DocumentStatus IN (0,1,2,3)),
     CONSTRAINT CK_SalesInvoices_Totals CHECK (Subtotal >= 0 AND DiscountTotal >= 0 AND TaxTotal >= 0 AND GrandTotal >= 0)
@@ -268,7 +269,7 @@ CREATE TABLE pos.StockMovements (
     CONSTRAINT PK_StockMovements PRIMARY KEY (StockMovementId),
     CONSTRAINT UQ_StockMovements_Idempotency UNIQUE (CompanyId, IdempotencyKey),
     CONSTRAINT FK_StockMovements_Branch FOREIGN KEY (CompanyId, BranchId) REFERENCES pos.Branches(CompanyId, BranchId),
-    CONSTRAINT FK_StockMovements_Warehouse FOREIGN KEY (CompanyId, WarehouseId) REFERENCES pos.Warehouses(CompanyId, WarehouseId),
+    CONSTRAINT FK_StockMovements_Warehouse FOREIGN KEY (CompanyId, BranchId, WarehouseId) REFERENCES pos.Warehouses(CompanyId, BranchId, WarehouseId),
     CONSTRAINT FK_StockMovements_Product FOREIGN KEY (CompanyId, ProductId) REFERENCES pos.Products(CompanyId, ProductId),
     CONSTRAINT CK_StockMovements_Delta CHECK (QuantityDelta <> 0),
     CONSTRAINT CK_StockMovements_Cost CHECK (UnitCost IS NULL OR UnitCost >= 0)
