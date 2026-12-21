@@ -1,102 +1,121 @@
 # AHT POS — Delivery Roadmap
 
+**Execution order:** The product is delivered in the 11 user-approved phases below. Authentication and permissions are intentionally phase 10.
 **Progress rule:** A task is complete only when its output exists and has been verified. Documentation does not count as implemented application functionality.
 
 ## Phase 0 — Product and technical baseline
-- [x] Confirm target audience: retail and restaurants.
-- [x] Confirm hybrid offline/online operation.
-- [x] Confirm POS foundation with ERP expansion path.
-- [x] Record initial technology direction.
-- [x] Create initial requirements baseline.
-- [x] Record initial architecture and database domains.
-- [x] Record provisional architecture decisions and implementation defaults (docs/DECISIONS.md).
-- [x] Produce detailed logical ERD baseline (docs/ERD.md).
-- [x] Resolve first-release defaults for costing, offline numbering, tenant isolation, and accounting controls.
-- [x] Draft initial physical SQL Server core schema migration (database/migrations/001_initial_core.sql).
-- [ ] Validate schema by executing migration on SQL Server and reviewing generated constraints/indexes.
-- [ ] Complete physical data dictionary and customer-specific design review.
+- [x] Confirm retail and restaurant target.
+- [x] Confirm hybrid offline/online direction and ERP-ready foundation.
+- [x] Record requirements, architecture, decisions, and logical ERD.
+- [x] Draft initial SQL Server core schema (migration 001).
+- [ ] Execute and validate migration against SQL Server.
+- [ ] Complete physical data dictionary and customer design review.
 
-## Phase 1 — Repository and engineering foundation
-- [x] Initialize repository documentation.
-- [x] Create frontend application scaffold (React + TypeScript + Vite; build verified by CI).
-- [x] Create ASP.NET Core API host scaffold (backend/AhtPos.Api).
-- [x] Add liveness and SQL Server readiness endpoints.
-- [x] Add non-secret configuration template and local setup guide.
-- [x] Add repository ignore rules for local secrets/build output.
-- [ ] Configure shared local development environment.
-- [ ] Add environment-specific secret handling and deployment configuration.
-- [x] Add GitHub Actions workflow for frontend typecheck/build and backend restore/build.
-- [x] Obtain a successful CI run for both jobs (run #6: frontend typecheck/build and backend restore/build both passed).
-- [ ] Add automated unit/integration tests.
-- [ ] Add code formatting and static analysis.
+## Phase 1 — Companies, branches, and warehouses
+- [ ] Company create, read, update, and deactivate workflows.
+- [ ] Branch create, read, update, and deactivate workflows.
+- [ ] Warehouse create, read, update, and deactivate workflows.
+- [ ] Enforce company/branch ownership in database queries and constraints.
+- [ ] Frontend management screens with Arabic RTL validation and API integration.
+- [ ] Automated API and tenant-isolation tests.
+- [ ] Execute schema and workflows against SQL Server.
 
-## Phase 2 — Identity and company structure
-- [ ] Authentication and session lifecycle.
-- [ ] Companies and branches.
-- [ ] Roles, permissions, and branch access.
-- [ ] Tenant isolation tests and audit baseline.
+## Phase 2 — Products, categories, units, and barcodes
+- [ ] Category hierarchy and lifecycle.
+- [ ] Units and decimal precision.
+- [ ] Product catalog, SKU uniqueness, and active state.
+- [ ] Multiple barcodes with company-scoped uniqueness.
+- [ ] Product management screens and API validation.
+- [ ] Automated catalog tests.
 
-## Phase 3 — Catalog and inventory
-- [ ] Products, categories, units, and barcodes.
-- [ ] Warehouses and stock movements.
-- [ ] Stock balances and adjustments.
-- [ ] Transfers and stock counts.
-- [ ] Costing policy and valuation tests.
+## Phase 3 — Inventory and stock operations
+- [ ] Stock receipt and issue documents.
+- [ ] Warehouse-to-warehouse transfers with paired movements.
+- [ ] Stock counts, variances, and adjustment approval.
+- [ ] Moving weighted-average costing.
+- [ ] Negative-stock prevention and concurrency-safe balances.
+- [ ] Inventory screens, reports, and automated transaction tests.
 
-## Phase 4 — Sales and checkout
-- [ ] POS screen and barcode workflow.
-- [ ] Discounts and tax configuration.
-- [ ] Cash, card, and mixed payments.
-- [ ] Receipt output and device compatibility.
-- [ ] Returns, voids, and refunds.
+## Phase 4 — Purchasing, suppliers, and returns
+- [ ] Supplier master data.
+- [ ] Purchase invoices and line validation.
+- [ ] Supplier returns and credit adjustments.
+- [ ] Supplier payments and outstanding balances.
+- [ ] Atomic stock/cost/accounting integration.
+- [ ] Purchasing screens and workflow tests.
+
+## Phase 5 — Cashier, sales, returns, and collections
+- [ ] POS checkout and barcode workflow.
+- [ ] Discounts, tax profiles, and totals.
+- [ ] Cash, card, and split payments.
+- [ ] Sales returns, refunds, and reversals.
 - [ ] Cash shifts and reconciliation.
+- [ ] Receipt output and device compatibility.
+- [ ] End-to-end sales tests.
 
-## Phase 5 — Offline operation and synchronization
-- [ ] IndexedDB persistence and outbox.
-- [ ] Operation IDs and idempotency API.
-- [ ] Retry, rejection, and conflict handling.
-- [ ] Multi-device offline policy.
-- [ ] Synchronization integration tests.
-
-## Phase 6 — Purchasing and accounting
-- [ ] Customers and suppliers.
-- [ ] Purchase invoices and returns.
-- [ ] Payments and collections.
-- [ ] Chart of accounts and fiscal periods.
-- [ ] Balanced posting rules.
-- [ ] Reversals and closed-period protection.
-
-## Phase 7 — Restaurant operations
-- [ ] Tables and order types.
-- [ ] Kitchen tickets and status flow.
+## Phase 6 — Restaurant and café operations
+- [ ] Branch tables, zones, and seating status.
+- [ ] Dine-in, takeaway, and delivery orders.
+- [ ] Order line changes and kitchen ticket lifecycle.
 - [ ] Recipes and ingredient consumption.
-- [ ] Kitchen printer / display integration.
+- [ ] Kitchen display/printing integration.
+- [ ] Restaurant workflow tests.
 
-## Phase 8 — Reporting and operations
-- [ ] Sales and cashier reports.
-- [ ] Inventory and purchasing reports.
-- [ ] Accounting and cash reports.
-- [ ] Audit review and operational monitoring.
-- [ ] Backup and restore test.
+## Phase 7 — Accounting, treasury, and taxes
+- [ ] Chart of accounts and opening balances.
+- [ ] Cashboxes, banks, receipts, and disbursements.
+- [ ] Tax configuration and invoice tax snapshots.
+- [ ] Balanced journal entries and posting rules.
+- [ ] Period close, reversals, and immutable posted history.
+- [ ] Reconciliation and accounting tests.
 
-## Phase 9 — Subscription, release, and deployment
-- [ ] Plans and feature entitlements.
-- [ ] License activation and offline policy.
-- [ ] Security and acceptance test suite.
-- [ ] Server deployment automation.
-- [ ] Pilot installation and first test release.
+## Phase 8 — Reports and analytics
+- [ ] Sales, margin, cashier, and payment reports.
+- [ ] Inventory valuation, movement, and reorder reports.
+- [ ] Purchasing and supplier reports.
+- [ ] Financial statements and cash reports.
+- [ ] Date/branch/product filters and export.
+- [ ] Report calculation tests.
+
+## Phase 9 — Offline operation and synchronization
+- [ ] PWA installability and IndexedDB persistence.
+- [ ] Durable local outbox and operation identifiers.
+- [ ] Idempotent synchronization API.
+- [ ] Retry, conflict, rejection, and reconciliation flows.
+- [ ] Multi-device and clock/numbering policies.
+- [ ] Offline/online integration tests.
+
+## Phase 10 — Login, users, and permissions
+- [ ] ASP.NET Core Identity and secure session lifecycle.
+- [ ] User invitations, activation, password reset, and lockout.
+- [ ] Roles and permission catalog.
+- [ ] Company, branch, and warehouse access scopes.
+- [ ] API authorization on every protected operation.
+- [ ] Audit actor attribution and security tests.
+- [ ] Remove development-only access restrictions only after security verification.
+
+## Phase 11 — Final testing and release preparation
+- [ ] Full regression and acceptance suite across all modules.
+- [ ] Tenant-isolation, authorization, concurrency, and offline recovery tests.
+- [ ] SQL Server migration/upgrade and backup/restore rehearsal.
+- [ ] Performance and operational monitoring baseline.
+- [ ] Production configuration, secrets, TLS, and deployment automation.
+- [ ] Pilot deployment, handover documentation, and release sign-off.
+
+## Engineering foundation — verified
+- [x] React + TypeScript + Vite frontend scaffold.
+- [x] ASP.NET Core API scaffold and health endpoints.
+- [x] GitHub Actions frontend typecheck/build and backend restore/build.
+- [x] Successful CI run #6 on 2026-12-21 (frontend and backend jobs passed).
+- [ ] Automated application tests, code analysis, and SQL Server runtime validation.
 
 ## Current verified status
-- [x] Repository documentation and detailed logical ERD are committed to main.
-- [x] Architecture decisions baseline committed (provisional; customer-specific items remain open).
-- [x] Initial SQL Server core schema migration committed; includes company/branch, catalog, sales, payments, stock, accounting, sync, and audit tables.
-- [ ] Migration has not yet been executed against a live SQL Server; runtime validation remains outstanding.
-- [x] Initial frontend and backend source scaffolds are committed.
-- [x] CI run #6 completed successfully on 2026-12-21: frontend install, TypeScript typecheck, and production build passed; backend NuGet restore and Release build passed.
-- [ ] SQL migration has not yet been executed against SQL Server.
-- [ ] Automated application tests and server deployment are not complete; CI build validation is now working.
+- [x] Initial requirements, architecture, decisions, and logical ERD are committed.
+- [x] Initial SQL Server migration contains Companies, Branches, and Warehouses with company-scoped keys and foreign keys.
+- [x] Frontend and backend scaffolds are committed.
+- [x] CI run #6 passed frontend typecheck/build and backend restore/build.
+- [ ] Phase 1 business endpoints and management UI are not yet implemented.
+- [ ] SQL migration has not been executed against SQL Server.
+- [ ] No application-level workflow tests or production deployment have been completed.
 
-## Verified status at initialization
-- Repository exists and was confirmed accessible.
-- Repository was empty before this documentation initialization.
-- No application code, automated tests, CI/CD, or server deployment are complete.
+**Security boundary:** Until phase 10 is completed and verified, the application is development/test only and must not be exposed as an unauthenticated production service.
