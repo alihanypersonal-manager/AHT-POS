@@ -17,6 +17,7 @@ app.MapOpenApi();
 if (app.Environment.IsDevelopment())
 {
     app.MapCompanyStructureEndpoints();
+    app.MapCatalogEndpoints();
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
