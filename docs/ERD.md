@@ -22,6 +22,9 @@ erDiagram
     PERMISSIONS ||--o{ ROLE_PERMISSIONS : included
     COMPANIES ||--o{ CATEGORIES : classifies
     CATEGORIES ||--o{ PRODUCTS : groups
+    UNITS ||--o{ PRODUCTS : base_unit
+    PRODUCTS ||--o{ PRODUCT_UNITS : supports
+    UNITS ||--o{ PRODUCT_UNITS : conversion_unit
     PRODUCTS ||--o{ PRODUCT_BARCODES : identified_by
     PRODUCTS ||--o{ PRODUCT_PRICES : priced_by
     WAREHOUSES ||--o{ STOCK_BALANCES : stores
@@ -79,10 +82,11 @@ erDiagram
 ### Catalog and pricing
 | Table | Primary key | Important columns / constraints |
 |---|---|---|
-| Categories | CategoryId | CompanyId, ParentCategoryId nullable, Name, IsActive |
-| Units | UnitId | CompanyId, Name, Symbol, DecimalPlaces |
-| Products | ProductId | CompanyId, CategoryId, SKU, Name, UnitId, ProductType, TrackInventory, IsActive; unique (CompanyId, SKU) |
-| ProductBarcodes | ProductBarcodeId | CompanyId, ProductId, Barcode; unique (CompanyId, Barcode) |
+| Categories | CategoryId | CompanyId, ParentCategoryId nullable, Code, Name, IsActive; company-scoped parent FK and acyclic hierarchy enforced by API |
+| Units | UnitId | CompanyId, Code, Name, DecimalPlaces (0–4), IsActive |
+| Products | ProductId | CompanyId, CategoryId, SKU, Name, Description, UnitId, TaxProfileId, ProductType, TrackInventory, IsActive; unique (CompanyId, SKU) |
+| ProductUnits | ProductUnitId | CompanyId, ProductId, UnitId, ConversionToBase decimal(19,6), IsBaseUnit, IsActive; unique product/unit and one base unit |
+| ProductBarcodes | ProductBarcodeId | CompanyId, ProductId, Barcode, IsPrimary; unique (CompanyId, Barcode) and one primary per product |
 | ProductPrices | ProductPriceId | CompanyId, ProductId, PriceListId nullable, BranchId nullable, Price, EffectiveFrom, EffectiveTo |
 | TaxProfiles | TaxProfileId | CompanyId, Code, Rate, IsInclusive, IsActive |
 
