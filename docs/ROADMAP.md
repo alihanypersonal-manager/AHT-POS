@@ -35,7 +35,7 @@
 - [x] SQL Server API integration tests for weighted average, transfer conservation, negative-stock rollback, idempotency, stock-count locking, approval variance, and lock release (CI run #78 passed).
 - [x] Multi-product count submission with positive and negative variance adjustments (CI run #82 passed).
 - [x] Arabic RTL inventory workspace for balances, receipts/issues, transfers, multi-product counts, and movement history (TypeScript and production build passed in CI run #82).
-- [ ] Concurrent issue requests cannot overspend stock (expanded race-condition test in CI run #85 pending).
+- [x] Concurrent issue requests cannot overspend stock (one of two simultaneous issues succeeds; the other is rejected; final balance remains non-negative; CI run #85 passed).
 - [ ] Stock receipt and issue documents.
 - [ ] Warehouse-to-warehouse transfers with paired movements.
 - [ ] Stock counts, variances, and adjustment approval.
