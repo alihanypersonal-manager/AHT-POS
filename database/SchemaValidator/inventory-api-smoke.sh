@@ -58,7 +58,7 @@ overissue="$(post_json "$documents" "$(jq -n --arg no "OV-$suffix" --arg date "$
 post_json "$documents/$overissue/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:7,unitCost:null,description:"Should fail"}')" >/dev/null
 overissue_status="$(curl --silent --output /tmp/aht-pos-overissue.json --write-out '%{http_code}' -X POST "$api$documents/$overissue/post")"
 test "$overissue_status" = "409"
-overissue_state="$(curl --silent --show-error --fail-with-body "$documents" | jq -r --arg id "$overissue" '.[] | select(.id==$id) | .status')"
+overissue_state="$(curl --silent --show-error --fail-with-body "$api$documents" | jq -r --arg id "$overissue" '.[] | select(.id==$id) | .status')"
 test "$overissue_state" = "0"
 qty_after_reject="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
 test "$(jq -n --argjson qty "$qty_after_reject" '$qty == 6')" = "true"
