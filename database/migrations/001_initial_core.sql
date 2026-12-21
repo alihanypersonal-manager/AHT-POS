@@ -3,8 +3,8 @@
  Baseline: 001
  Target: Microsoft SQL Server 2022+
  Notes:
- - This migration is a source artifact and has NOT yet been executed against SQL Server.
- - Run in a disposable database first; review execution plan, constraints, and customer requirements.
+ - Migration 001 was executed and smoke-tested against SQL Server 2022 in GitHub Actions CI.
+ - Review on a disposable database before applying to any customer environment; production execution remains a controlled deployment task.
  - All operational tables are company-scoped. Branch-scoped tables include BranchId.
 */
 SET XACT_ABORT ON;
