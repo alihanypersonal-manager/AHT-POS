@@ -1,0 +1,173 @@
+# AHT POS — Detailed Initial ERD
+
+**Status:** Design baseline v1.0 — review required before production migrations.  
+**Database:** Microsoft SQL Server  
+**Key strategy:** uniqueidentifier for distributed client-generated operation/document IDs; bigint IDENTITY may be used for internal row keys.  
+**Tenant rule:** Every tenant-owned business row is scoped by CompanyId. Branch/warehouse scope is added where business meaning requires it.
+
+## 1. Entity relationship diagram
+
+```mermaid
+erDiagram
+    COMPANIES ||--o{ BRANCHES : owns
+    COMPANIES ||--o{ USERS : employs
+    COMPANIES ||--o{ PRODUCTS : catalogs
+    COMPANIES ||--o{ CUSTOMERS : serves
+    COMPANIES ||--o{ SUPPLIERS : buys_from
+    BRANCHES ||--o{ WAREHOUSES : contains
+    BRANCHES ||--o{ CASH_REGISTERS : operates
+    USERS ||--o{ USER_ROLES : assigned
+    ROLES ||--o{ USER_ROLES : grants
+    ROLES ||--o{ ROLE_PERMISSIONS : defines
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : included
+    COMPANIES ||--o{ CATEGORIES : classifies
+    CATEGORIES ||--o{ PRODUCTS : groups
+    PRODUCTS ||--o{ PRODUCT_BARCODES : identified_by
+    PRODUCTS ||--o{ PRODUCT_PRICES : priced_by
+    WAREHOUSES ||--o{ STOCK_BALANCES : stores
+    PRODUCTS ||--o{ STOCK_BALANCES : balanced
+    PRODUCTS ||--o{ STOCK_MOVEMENTS : moved
+    WAREHOUSES ||--o{ STOCK_MOVEMENTS : source_or_destination
+    BRANCHES ||--o{ SALES_INVOICES : issues
+    CUSTOMERS o|--o{ SALES_INVOICES : billed
+    USERS ||--o{ SALES_INVOICES : creates
+    SALES_INVOICES ||--|{ SALES_INVOICE_LINES : contains
+    PRODUCTS ||--o{ SALES_INVOICE_LINES : sold
+    SALES_INVOICES ||--o{ PAYMENTS : settled_by
+    SALES_INVOICES ||--o{ SALES_RETURNS : returned_by
+    SALES_RETURNS ||--|{ SALES_RETURN_LINES : contains
+    SALES_INVOICE_LINES ||--o{ SALES_RETURN_LINES : references
+    SUPPLIERS ||--o{ PURCHASE_INVOICES : supplies
+    PURCHASE_INVOICES ||--|{ PURCHASE_INVOICE_LINES : contains
+    PRODUCTS ||--o{ PURCHASE_INVOICE_LINES : purchased
+    PURCHASE_INVOICES ||--o{ SUPPLIER_PAYMENTS : paid_by
+    COMPANIES ||--o{ ACCOUNTS : defines
+    COMPANIES ||--o{ FISCAL_PERIODS : closes
+    JOURNAL_ENTRIES ||--|{ JOURNAL_ENTRY_LINES : contains
+    ACCOUNTS ||--o{ JOURNAL_ENTRY_LINES : posted_to
+    SALES_INVOICES o|--o{ JOURNAL_ENTRIES : source
+    PURCHASE_INVOICES o|--o{ JOURNAL_ENTRIES : source
+    SALES_RETURNS o|--o{ JOURNAL_ENTRIES : source
+    COMPANIES ||--o{ RESTAURANT_TABLES : configures
+    RESTAURANT_TABLES ||--o{ RESTAURANT_ORDERS : hosts
+    RESTAURANT_ORDERS ||--|{ RESTAURANT_ORDER_LINES : contains
+    RESTAURANT_ORDER_LINES }o--|| PRODUCTS : menu_item
+    RESTAURANT_ORDERS ||--o{ KITCHEN_TICKETS : routes
+    PRODUCTS ||--o{ RECIPES : has
+    RECIPES ||--|{ RECIPE_LINES : consumes
+    RECIPE_LINES }o--|| PRODUCTS : ingredient
+    COMPANIES ||--o{ SYNC_OPERATIONS : owns
+    SYNC_OPERATIONS ||--o| SYNC_CONFLICTS : may_create
+    COMPANIES ||--o{ AUDIT_LOGS : records
+```
+
+## 2. Core table definitions
+
+### Tenant and access
+| Table | Primary key | Important columns / constraints |
+|---|---|---|
+| Companies | CompanyId | Name, Code, CurrencyCode, TimeZoneId, IsActive; unique Code |
+| Branches | BranchId | CompanyId, Code, Name, IsActive; unique (CompanyId, Code) |
+| Warehouses | WarehouseId | CompanyId, BranchId, Code, Name; unique (CompanyId, Code) |
+| Users | UserId | CompanyId, UserName, Email, Identity subject, IsActive; unique normalized username per company |
+| Roles | RoleId | CompanyId, Code, Name; unique (CompanyId, Code) |
+| Permissions | PermissionId | Code, Description; global permission catalog |
+| UserRoles | UserRoleId | CompanyId, UserId, RoleId; unique (UserId, RoleId) |
+| RolePermissions | RolePermissionId | CompanyId, RoleId, PermissionId; unique (RoleId, PermissionId) |
+| UserBranchAccess | UserBranchAccessId | CompanyId, UserId, BranchId; unique (UserId, BranchId) |
+
+### Catalog and pricing
+| Table | Primary key | Important columns / constraints |
+|---|---|---|
+| Categories | CategoryId | CompanyId, ParentCategoryId nullable, Name, IsActive |
+| Units | UnitId | CompanyId, Name, Symbol, DecimalPlaces |
+| Products | ProductId | CompanyId, CategoryId, SKU, Name, UnitId, ProductType, TrackInventory, IsActive; unique (CompanyId, SKU) |
+| ProductBarcodes | ProductBarcodeId | CompanyId, ProductId, Barcode; unique (CompanyId, Barcode) |
+| ProductPrices | ProductPriceId | CompanyId, ProductId, PriceListId nullable, BranchId nullable, Price, EffectiveFrom, EffectiveTo |
+| TaxProfiles | TaxProfileId | CompanyId, Code, Rate, IsInclusive, IsActive |
+
+### Sales and payments
+| Table | Primary key | Important columns / constraints |
+|---|---|---|
+| SalesInvoices | SalesInvoiceId | CompanyId, BranchId, WarehouseId, CustomerId nullable, DocumentNo, ClientOperationId, Status, Subtotal, DiscountTotal, TaxTotal, GrandTotal, CreatedBy, OccurredAtUtc, PostedAtUtc |
+| SalesInvoiceLines | SalesInvoiceLineId | CompanyId, SalesInvoiceId, ProductId, DescriptionSnapshot, Quantity, UnitPrice, DiscountAmount, TaxRateSnapshot, LineTotal |
+| SalesReturns | SalesReturnId | CompanyId, BranchId, OriginalSalesInvoiceId, DocumentNo, Status, Total, ClientOperationId |
+| SalesReturnLines | SalesReturnLineId | CompanyId, SalesReturnId, OriginalSalesInvoiceLineId, ProductId, Quantity, Amount |
+| Payments | PaymentId | CompanyId, BranchId, SalesInvoiceId, PaymentMethodId, Amount, CurrencyCode, ExternalReference, ClientOperationId |
+| PaymentMethods | PaymentMethodId | CompanyId, Code, Name, IsCash, IsActive |
+| CashRegisters | CashRegisterId | CompanyId, BranchId, Code, Name, IsActive |
+| CashShifts | CashShiftId | CompanyId, CashRegisterId, OpenedBy, OpenedAtUtc, OpeningAmount, ClosedAtUtc, CountedAmount, Status |
+| CashTransactions | CashTransactionId | CompanyId, CashShiftId, Type, Amount, ReferenceType, ReferenceId, OccurredAtUtc |
+
+### Purchasing and inventory
+| Table | Primary key | Important columns / constraints |
+|---|---|---|
+| Customers | CustomerId | CompanyId, Code, Name, Phone, IsActive |
+| Suppliers | SupplierId | CompanyId, Code, Name, Phone, IsActive |
+| PurchaseInvoices | PurchaseInvoiceId | CompanyId, BranchId, WarehouseId, SupplierId, DocumentNo, Status, Subtotal, TaxTotal, GrandTotal |
+| PurchaseInvoiceLines | PurchaseInvoiceLineId | CompanyId, PurchaseInvoiceId, ProductId, Quantity, UnitCost, TaxRateSnapshot, LineTotal |
+| SupplierPayments | SupplierPaymentId | CompanyId, SupplierId, PurchaseInvoiceId nullable, Amount, PaymentMethodId, ClientOperationId |
+| StockMovements | StockMovementId | CompanyId, ProductId, WarehouseId, MovementType, QuantityIn, QuantityOut, UnitCost, SourceType, SourceId, OccurredAtUtc |
+| StockBalances | StockBalanceId | CompanyId, ProductId, WarehouseId, QuantityOnHand, UpdatedAtUtc; unique (CompanyId, ProductId, WarehouseId) |
+| StockTransfers | StockTransferId | CompanyId, FromWarehouseId, ToWarehouseId, Status, DocumentNo |
+| StockCounts | StockCountId | CompanyId, WarehouseId, Status, CountedAtUtc |
+| StockCountLines | StockCountLineId | CompanyId, StockCountId, ProductId, SystemQuantity, CountedQuantity |
+
+### Accounting
+| Table | Primary key | Important columns / constraints |
+|---|---|---|
+| Accounts | AccountId | CompanyId, ParentAccountId nullable, AccountCode, Name, AccountType, IsActive; unique (CompanyId, AccountCode) |
+| FiscalPeriods | FiscalPeriodId | CompanyId, Name, StartDate, EndDate, Status; no overlapping open periods |
+| JournalEntries | JournalEntryId | CompanyId, BranchId nullable, FiscalPeriodId, EntryNo, SourceType, SourceId, Status, EntryDate, PostedAtUtc |
+| JournalEntryLines | JournalEntryLineId | CompanyId, JournalEntryId, AccountId, Debit, Credit, Description |
+| PostingRules | PostingRuleId | CompanyId, EventType, AccountId, IsActive |
+
+### Restaurant
+| Table | Primary key | Important columns / constraints |
+|---|---|---|
+| RestaurantTables | RestaurantTableId | CompanyId, BranchId, Code, Name, Capacity, Status |
+| RestaurantOrders | RestaurantOrderId | CompanyId, BranchId, TableId nullable, OrderType, Status, OpenedBy, OpenedAtUtc |
+| RestaurantOrderLines | RestaurantOrderLineId | CompanyId, RestaurantOrderId, ProductId, Quantity, UnitPrice, Notes, Status |
+| Recipes | RecipeId | CompanyId, ProductId, Version, YieldQuantity, IsActive |
+| RecipeLines | RecipeLineId | CompanyId, RecipeId, IngredientProductId, Quantity |
+| KitchenTickets | KitchenTicketId | CompanyId, RestaurantOrderId, Status, StationCode, CreatedAtUtc |
+
+### Synchronization, audit, and licensing
+| Table | Primary key | Important columns / constraints |
+|---|---|---|
+| SyncOperations | SyncOperationId | CompanyId, DeviceId, OperationId, OperationType, Payload, Status, ReceivedAtUtc; unique (CompanyId, DeviceId, OperationId) |
+| SyncConflicts | SyncConflictId | CompanyId, SyncOperationId, ConflictType, Details, ResolutionStatus, ResolvedBy |
+| Devices | DeviceId | CompanyId, BranchId, DeviceKeyHash, Name, LastSeenAtUtc, IsActive |
+| AuditLogs | AuditLogId | CompanyId, UserId nullable, Action, EntityType, EntityId, OccurredAtUtc, CorrelationId |
+| SubscriptionPlans | SubscriptionPlanId | Code, Name, IsActive |
+| Subscriptions | SubscriptionId | CompanyId, SubscriptionPlanId, StartsAtUtc, EndsAtUtc, Status |
+| FeatureEntitlements | FeatureEntitlementId | SubscriptionPlanId, FeatureCode, IsEnabled |
+
+## 3. Mandatory integrity rules
+
+1. Use decimal(19,4) for quantities and a documented decimal precision for prices/costs; never use floating point for money.
+2. Tenant-owned foreign key relationships must include CompanyId in the relationship or be protected by equivalent composite unique keys and server-side tenant checks.
+3. Unique business keys must be tenant-scoped, e.g. (CompanyId, DocumentNo).
+4. Client operation IDs must be unique in a defined scope and persisted with the resulting business document.
+5. Posting must be atomic: document status, stock movements, balance updates, and journal entries commit or roll back together.
+6. Posted documents are immutable. Correct through returns, reversals, or adjustment documents.
+7. Journal entries must balance before posting; enforce in application/domain service and transaction boundary (a row CHECK constraint cannot validate aggregate line totals).
+8. StockBalances is a maintained projection; StockMovements is the auditable movement history.
+9. Use UTC timestamps for storage and company timezone for display/business-date calculation.
+10. Add rowversion to mutable aggregate roots for optimistic concurrency.
+
+## 4. Decisions required before production migrations
+
+- Inventory valuation: weighted average vs FIFO.
+- Negative inventory policy per company/branch.
+- Tax rounding and inclusive/exclusive tax policy.
+- Document numbering under offline operation.
+- Whether customer/supplier accounts share a unified party table.
+- Identity provider and password/session lifecycle.
+- SQL Server edition and target version.
+- Restaurant recipe costing and wastage policy.
+- Data retention, audit retention, and backup policy.
+
+## 5. ERD completion status
+
+This is a detailed logical ERD baseline, not yet a physical SQL Server schema. The next engineering gate is to resolve the decisions above, define exact column types/indexes/delete behaviors, then create versioned migrations and automated integrity tests.
