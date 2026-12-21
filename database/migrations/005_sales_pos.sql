@@ -102,7 +102,13 @@ CREATE TABLE pos.SalesReturns (
     CONSTRAINT CK_SalesReturns_Amounts CHECK (Subtotal>=0 AND DiscountTotal>=0 AND TaxTotal>=0 AND GrandTotal>=0)
 );
 
+ALTER TABLE pos.SalesReturns ADD
+    CONSTRAINT FK_SalesReturns_InvoiceCustomer FOREIGN KEY (CompanyId,CustomerId,SalesInvoiceId)
+        REFERENCES pos.SalesInvoices(CompanyId,CustomerId,SalesInvoiceId);
+
 ALTER TABLE pos.Payments ADD
+    CONSTRAINT FK_Payments_SalesReturn FOREIGN KEY (CompanyId,SalesReturnId)
+        REFERENCES pos.SalesReturns(CompanyId,SalesReturnId),
     CONSTRAINT FK_Payments_SalesReturnCustomer FOREIGN KEY (CompanyId,CustomerId,SalesReturnId)
         REFERENCES pos.SalesReturns(CompanyId,CustomerId,SalesReturnId);
 
