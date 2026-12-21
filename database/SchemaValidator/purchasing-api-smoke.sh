@@ -74,7 +74,7 @@ test "$(jq -n --argjson x "$avg" '$x==28')" = "true"
 payments="/api/companies/$company/supplier-payments"
 payment1="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg invoice "$invoice" --arg method "$payment_method" --arg date "$today" --arg key "pay1-$suffix" '{supplierId:$supplier,purchaseInvoiceId:$invoice,paymentMethodId:$method,paymentDate:$date,amount:100,reference:"PAY-001",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
 curl --silent --show-error --fail-with-body -X POST "$api$payments/$payment1/post" >/dev/null
-payment2="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg method "$payment_method" --arg date "$today" --arg key "pay2-$suffix" '{supplierId:$supplier,purchaseInvoiceId:null,paymentMethodId:$method,paymentDate:$date,amount:50,reference:"UNALLOCATED",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+payment2="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg method "$payment_method" --arg date "$today" --arg key "pay2-$suffix" '{supplierId:$supplier,purchaseInvoiceId:null,paymentMethodId:$method,paymentDate:$date,amount:200,reference:"UNALLOCATED",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
 curl --silent --show-error --fail-with-body -X POST "$api$payments/$payment2/post" >/dev/null
 overpay="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg invoice "$invoice" --arg method "$payment_method" --arg date "$today" --arg key "overpay-$suffix" '{supplierId:$supplier,purchaseInvoiceId:$invoice,paymentMethodId:$method,paymentDate:$date,amount:250,reference:"OVERPAY",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
 overpay_status="$(curl --silent --output /tmp/aht-pos-overpay.json --write-out '%{http_code}' -X POST "$api$payments/$overpay/post")"
@@ -97,7 +97,7 @@ test "$overreturn_status" = "409"
 statement_url="$api/api/companies/$company/suppliers/$supplier/statement"
 statement="$(curl --silent --show-error --fail-with-body "$statement_url")"
 final_balance="$(printf '%s' "$statement" | jq -r '.[-1].runningBalance')"
-test "$(jq -n --argjson x "$final_balance" '$x==198')" = "true"
+test "$(jq -n --argjson x "$final_balance" '$x==48')" = "true"
 movement_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-movements?productId=$product"
 purchase_movement_count="$(curl --silent --show-error --fail-with-body "$movement_url" | jq '[.[] | select(.sourceDocumentType==5 or .sourceDocumentType==6)] | length')"
 test "$purchase_movement_count" -eq 4
