@@ -20,6 +20,7 @@ if (app.Environment.IsDevelopment())
     app.MapCatalogEndpoints();
     app.MapStockDocumentEndpoints();
     app.MapStockTransferEndpoints();
+    app.MapStockTransferEndpoints();
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
