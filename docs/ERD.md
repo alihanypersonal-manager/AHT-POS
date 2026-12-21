@@ -1,6 +1,6 @@
 # AHT POS — Detailed Initial ERD
 
-**Status:** Design baseline v1.0 — review required before production migrations.  
+**Status:** Updated schema reference v1.1 — includes implemented catalog and inventory migrations 001–003; remaining ERP modules are forward design.  
 **Database:** Microsoft SQL Server  
 **Key strategy:** uniqueidentifier for distributed client-generated operation/document IDs; bigint IDENTITY may be used for internal row keys.  
 **Tenant rule:** Every tenant-owned business row is scoped by CompanyId. Branch/warehouse scope is added where business meaning requires it.
@@ -31,6 +31,17 @@ erDiagram
     PRODUCTS ||--o{ STOCK_BALANCES : balanced
     PRODUCTS ||--o{ STOCK_MOVEMENTS : moved
     WAREHOUSES ||--o{ STOCK_MOVEMENTS : source_or_destination
+    WAREHOUSES ||--o{ STOCK_DOCUMENTS : stores
+    STOCK_DOCUMENTS ||--o{ STOCK_DOCUMENT_LINES : contains
+    PRODUCTS ||--o{ STOCK_DOCUMENT_LINES : item
+    PRODUCT_UNITS ||--o{ STOCK_DOCUMENT_LINES : transaction_unit
+    WAREHOUSES ||--o{ STOCK_TRANSFERS : transfer_endpoint
+    STOCK_TRANSFERS ||--o{ STOCK_TRANSFER_LINES : contains
+    PRODUCTS ||--o{ STOCK_TRANSFER_LINES : item
+    PRODUCT_UNITS ||--o{ STOCK_TRANSFER_LINES : transaction_unit
+    WAREHOUSES ||--o{ STOCK_COUNTS : counted
+    STOCK_COUNTS ||--o{ STOCK_COUNT_LINES : contains
+    PRODUCTS ||--o{ STOCK_COUNT_LINES : counted_item
     BRANCHES ||--o{ SALES_INVOICES : issues
     CUSTOMERS o|--o{ SALES_INVOICES : billed
     USERS ||--o{ SALES_INVOICES : creates
@@ -111,11 +122,14 @@ erDiagram
 | PurchaseInvoices | PurchaseInvoiceId | CompanyId, BranchId, WarehouseId, SupplierId, DocumentNo, Status, Subtotal, TaxTotal, GrandTotal |
 | PurchaseInvoiceLines | PurchaseInvoiceLineId | CompanyId, PurchaseInvoiceId, ProductId, Quantity, UnitCost, TaxRateSnapshot, LineTotal |
 | SupplierPayments | SupplierPaymentId | CompanyId, SupplierId, PurchaseInvoiceId nullable, Amount, PaymentMethodId, ClientOperationId |
-| StockMovements | StockMovementId | CompanyId, ProductId, WarehouseId, MovementType, QuantityIn, QuantityOut, UnitCost, SourceType, SourceId, OccurredAtUtc |
-| StockBalances | StockBalanceId | CompanyId, ProductId, WarehouseId, QuantityOnHand, UpdatedAtUtc; unique (CompanyId, ProductId, WarehouseId) |
-| StockTransfers | StockTransferId | CompanyId, FromWarehouseId, ToWarehouseId, Status, DocumentNo |
-| StockCounts | StockCountId | CompanyId, WarehouseId, Status, CountedAtUtc |
-| StockCountLines | StockCountLineId | CompanyId, StockCountId, ProductId, SystemQuantity, CountedQuantity |
+| StockDocuments | StockDocumentId | CompanyId, BranchId, WarehouseId, DocumentType (1 receipt / 2 issue), DocumentNo, Status, BusinessDate, OccurredAtUtc, IdempotencyKey, PostedAtUtc |
+| StockDocumentLines | StockDocumentLineId | CompanyId, StockDocumentId, ProductId, UnitId, Quantity, ConversionToBaseSnapshot, BaseQuantity, UnitCost, LineCost |
+| StockTransfers | StockTransferId | CompanyId, FromBranchId, FromWarehouseId, ToBranchId, ToWarehouseId, DocumentNo, Status, IdempotencyKey, PostedAtUtc |
+| StockTransferLines | StockTransferLineId | CompanyId, StockTransferId, ProductId, UnitId, Quantity, ConversionToBaseSnapshot, BaseQuantity |
+| StockCounts | StockCountId | CompanyId, BranchId, WarehouseId, DocumentNo, Status, SnapshotAtUtc, SubmittedAtUtc, ApprovedAtUtc, IdempotencyKey |
+| StockCountLines | StockCountLineId | CompanyId, StockCountId, ProductId, SystemQuantity, CountedQuantity, AverageUnitCostSnapshot, IsCounted |
+| StockMovements | StockMovementId | CompanyId, BranchId, WarehouseId, ProductId, MovementType, signed QuantityDelta, UnitCost, SourceDocumentId, SourceDocumentType, IdempotencyKey, OccurredAtUtc |
+| StockBalances | Composite (CompanyId, WarehouseId, ProductId) | QuantityOnHand, AverageUnitCost, UpdatedAtUtc; one current balance per company/warehouse/product |
 
 ### Accounting
 | Table | Primary key | Important columns / constraints |
