@@ -55,6 +55,10 @@ test "$(jq -n --argjson x "$line2_net" '$x==100')" = "true"
 test "$(jq -n --argjson x "$line2_tax" '$x==14')" = "true"
 invoice_row="$(curl --silent --show-error --fail-with-body "$api$invoices" | jq -c --arg id "$invoice" '.[] | select(.id==$id)')"
 test "$(printf '%s' "$invoice_row" | jq -e '.subtotal == 314 and .taxTotal == 42 and .grandTotal == 342')" = "true"
+product_deactivate_draft_status="$(curl --silent --output /tmp/aht-pos-product-draft.json --write-out '%{http_code}' -X DELETE "$api$catalog/products/$product")"
+supplier_deactivate_draft_status="$(curl --silent --output /tmp/aht-pos-supplier-draft.json --write-out '%{http_code}' -X DELETE "$api/api/companies/$company/suppliers/$supplier")"
+test "$product_deactivate_draft_status" = "409"
+test "$supplier_deactivate_draft_status" = "409"
 curl --silent --show-error --fail-with-body -X POST "$api$invoices/$invoice/post" >/dev/null
 curl --silent --show-error --fail-with-body -X POST "$api$invoices/$invoice/post" >/dev/null
 balance_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-balances"
@@ -73,6 +77,8 @@ test "$(jq -n --argjson x "$avg" '$x==28')" = "true"
 
 payments="/api/companies/$company/supplier-payments"
 payment1="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg invoice "$invoice" --arg method "$payment_method" --arg date "$today" --arg key "pay1-$suffix" '{supplierId:$supplier,purchaseInvoiceId:$invoice,paymentMethodId:$method,paymentDate:$date,amount:100,reference:"PAY-001",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+payment_method_deactivate_status="$(curl --silent --output /tmp/aht-pos-method-draft.json --write-out '%{http_code}' -X DELETE "$api/api/companies/$company/payment-methods/$payment_method")"
+test "$payment_method_deactivate_status" = "409"
 curl --silent --show-error --fail-with-body -X POST "$api$payments/$payment1/post" >/dev/null
 payment2="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg method "$payment_method" --arg date "$today" --arg key "pay2-$suffix" '{supplierId:$supplier,purchaseInvoiceId:null,paymentMethodId:$method,paymentDate:$date,amount:200,reference:"UNALLOCATED",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
 curl --silent --show-error --fail-with-body -X POST "$api$payments/$payment2/post" >/dev/null
