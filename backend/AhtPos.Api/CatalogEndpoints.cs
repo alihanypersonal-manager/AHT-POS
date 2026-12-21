@@ -190,7 +190,7 @@ public static class CatalogEndpoints
             WHERE EXISTS(SELECT 1 FROM pos.Companies WHERE CompanyId=@CompanyId AND IsActive=1)
               AND EXISTS(SELECT 1 FROM pos.Units WHERE CompanyId=@CompanyId AND UnitId=@UnitId AND IsActive=1)
               AND (@CategoryId IS NULL OR EXISTS(SELECT 1 FROM pos.Categories WHERE CompanyId=@CompanyId AND CategoryId=@CategoryId AND IsActive=1))
-              AND (@TaxId IS NULL OR EXISTS(SELECT 1 FROM pos.TaxProfiles WHERE CompanyId=@CompanyId AND TaxProfileId=@TaxId AND IsActive=1));
+              AND (@TaxProfileId IS NULL OR EXISTS(SELECT 1 FROM pos.TaxProfiles WHERE CompanyId=@CompanyId AND TaxProfileId=@TaxProfileId AND IsActive=1));
             """;
         await using var cmd=new SqlCommand(sql,cn,tx);BindProduct(cmd,companyId,input);
         try{
