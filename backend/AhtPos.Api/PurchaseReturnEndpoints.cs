@@ -166,6 +166,14 @@ public static class PurchaseReturnEndpoints
             InventoryData.AddGuid(active,"@CompanyId",companyId);InventoryData.AddGuid(active,"@BranchId",branchId);InventoryData.AddGuid(active,"@SupplierId",supplierId);InventoryData.AddGuid(active,"@WarehouseId",warehouseId);
             if(Convert.ToInt32(await active.ExecuteScalarAsync(ct))!=1){await tx.RollbackAsync(ct);return Results.Conflict(new{error="الشركة أو الفرع أو المخزن أو المورد غير نشط."});}
         }
+        if(invoiceId is Guid linkedInvoice)
+        {
+            await using var sourceInvoice=new SqlCommand("SELECT SupplierId,Status FROM pos.PurchaseInvoices WITH (UPDLOCK,HOLDLOCK) WHERE CompanyId=@CompanyId AND PurchaseInvoiceId=@InvoiceId;",cn,tx);
+            InventoryData.AddGuid(sourceInvoice,"@CompanyId",companyId);InventoryData.AddGuid(sourceInvoice,"@InvoiceId",linkedInvoice);
+            await using var sourceReader=await sourceInvoice.ExecuteReaderAsync(ct);
+            if(!await sourceReader.ReadAsync(ct)||sourceReader.GetGuid(0)!=supplierId||sourceReader.GetByte(1)!=1)
+            {await sourceReader.DisposeAsync();await tx.RollbackAsync(ct);return Results.Conflict(new{error="فاتورة المصدر غير مرحلة أو لا تتبع المورد المحدد."});}
+        }
         const string linesSql="SELECT PurchaseReturnLineId,PurchaseInvoiceLineId,ProductId,BaseQuantity,Quantity FROM pos.PurchaseReturnLines WHERE CompanyId=@CompanyId AND PurchaseReturnId=@ReturnId ORDER BY LineNumber;";
         await using var linesCmd=new SqlCommand(linesSql,cn,tx);InventoryData.AddGuid(linesCmd,"@CompanyId",companyId);InventoryData.AddGuid(linesCmd,"@ReturnId",returnId);
         var lines=new List<ReturnPostingLine>();await using(var rd=await linesCmd.ExecuteReaderAsync(ct))while(await rd.ReadAsync(ct))lines.Add(new(rd.GetGuid(0),rd.IsDBNull(1)?null:rd.GetGuid(1),rd.GetGuid(2),rd.GetDecimal(3),rd.GetDecimal(4)));
