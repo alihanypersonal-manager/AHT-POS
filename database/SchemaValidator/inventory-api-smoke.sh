@@ -119,6 +119,12 @@ curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/approve"
 curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/approve" >/dev/null
 count_status="$(curl --silent --show-error --fail-with-body "$api$counts" | jq -r --arg id "$count" '.[] | select(.id==$id) | .status')"
 test "$count_status" = "2"
+cancel_count="$(post_json "$counts" "$(jq -n --arg no "CANCEL-CNT-$suffix" --arg date "$today" --arg key "cancel-count-$suffix" '{documentNo:$no,businessDate:$date,notes:"Cancel test",idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$counts/$cancel_count/lines" "$(jq -n --arg product "$product" '{productId:$product}')" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$counts/$cancel_count/submit" >/dev/null
+curl --silent --show-error --fail-with-body -X DELETE "$api$counts/$cancel_count" >/dev/null
+cancel_status="$(curl --silent --show-error --fail-with-body "$api$counts" | jq -r --arg id "$cancel_count" '.[] | select(.id==$id) | .status')"
+test "$cancel_status" = "3"
 count_variance="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r --arg product "$product" '.[] | select(.productId==$product) | .variance')"
 count_positive_variance="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r --arg product "$count_product" '.[] | select(.productId==$product) | .variance')"
 test "$(jq -n --argjson variance "$count_variance" '$variance == -5')" = "true"
