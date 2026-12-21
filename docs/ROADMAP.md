@@ -10,7 +10,9 @@
 - [x] Create initial requirements baseline.
 - [x] Record initial architecture and database domains.
 - [ ] Validate open architecture decisions.
-- [ ] Produce reviewed ERD and data dictionary.
+- [x] Produce detailed logical ERD baseline (docs/ERD.md).
+- [ ] Review and resolve ERD design decisions.
+- [ ] Produce physical SQL Server ERD and data dictionary.
 
 ## Phase 1 — Repository and engineering foundation
 - [x] Initialize repository documentation.
@@ -76,6 +78,10 @@
 - [ ] Security and acceptance test suite.
 - [ ] Server deployment automation.
 - [ ] Pilot installation and first test release.
+
+## Current verified status
+- [x] Repository documentation and detailed logical ERD are committed to main.
+- [ ] Physical SQL Server schema and migrations are not yet implemented.
 
 ## Verified status at initialization
 - Repository exists and was confirmed accessible.
