@@ -26,7 +26,7 @@
 - [ ] Configure shared local development environment.
 - [ ] Add environment-specific secret handling and deployment configuration.
 - [x] Add GitHub Actions workflow for frontend typecheck/build and backend restore/build.
-- [ ] Obtain a successful CI run for both jobs (frontend job passed; backend restore previously failed on vulnerable transitive dependencies; patched package versions and rerun pending).
+- [x] Obtain a successful CI run for both jobs (run #6: frontend typecheck/build and backend restore/build both passed).
 - [ ] Add automated unit/integration tests.
 - [ ] Add code formatting and static analysis.
 
@@ -92,9 +92,9 @@
 - [x] Initial SQL Server core schema migration committed; includes company/branch, catalog, sales, payments, stock, accounting, sync, and audit tables.
 - [ ] Migration has not yet been executed against a live SQL Server; runtime validation remains outstanding.
 - [x] Initial frontend and backend source scaffolds are committed.
-- [ ] Latest CI rerun after dependency security updates is queued; frontend build/typecheck passed in the previous corrected run, backend restore failed due to vulnerable transitive package versions.
+- [x] CI run #6 completed successfully on 2026-12-21: frontend install, TypeScript typecheck, and production build passed; backend NuGet restore and Release build passed.
 - [ ] SQL migration has not yet been executed against SQL Server.
-- [ ] Automated tests, CI/CD, and server deployment are not complete.
+- [ ] Automated application tests and server deployment are not complete; CI build validation is now working.
 
 ## Verified status at initialization
 - Repository exists and was confirmed accessible.
