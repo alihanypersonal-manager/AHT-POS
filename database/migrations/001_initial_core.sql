@@ -11,7 +11,6 @@ SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
 IF SCHEMA_ID(N'pos') IS NULL EXEC(N'CREATE SCHEMA pos');
-GO
 
 CREATE TABLE pos.Companies (
     CompanyId uniqueidentifier NOT NULL CONSTRAINT DF_Companies_Id DEFAULT NEWSEQUENTIALID(),
@@ -415,4 +414,3 @@ CREATE INDEX IX_JournalEntries_Company_Date ON pos.JournalEntries(CompanyId, Ent
 CREATE INDEX IX_AuditLogs_Company_Date ON pos.AuditLogs(CompanyId, OccurredAtUtc DESC);
 
 COMMIT TRANSACTION;
-GO
