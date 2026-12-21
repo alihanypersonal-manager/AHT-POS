@@ -35,6 +35,15 @@ CREATE TABLE pos.ProductUnits (
     CONSTRAINT CK_ProductUnits_BaseConversion CHECK (IsBaseUnit = 0 OR ConversionToBase = 1)
 );
 
+-- Backfill every existing product's declared unit as its base unit.
+INSERT pos.ProductUnits (CompanyId, ProductId, UnitId, ConversionToBase, IsBaseUnit)
+SELECT p.CompanyId, p.ProductId, p.UnitId, 1, 1
+FROM pos.Products p
+WHERE NOT EXISTS (
+    SELECT 1 FROM pos.ProductUnits pu
+    WHERE pu.CompanyId = p.CompanyId AND pu.ProductId = p.ProductId
+);
+
 CREATE UNIQUE INDEX UX_ProductUnits_OneBase
     ON pos.ProductUnits (CompanyId, ProductId)
     WHERE IsBaseUnit = 1;
