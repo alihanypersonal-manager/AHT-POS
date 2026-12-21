@@ -26,13 +26,17 @@ status_json() {
   curl --silent --output /tmp/aht-pos-catalog-response.json --write-out '%{http_code}' \
     --silent --show-error -H 'Content-Type: application/json' -d "$2" "$api$1"
 }
+status_put() {
+  curl --silent --output /tmp/aht-pos-catalog-response.json --write-out '%{http_code}' \
+    --silent --show-error -X PUT -H 'Content-Type: application/json' -d "$2" "$api$1"
+}
 company_a="$(post_json /api/companies "{\"code\":\"CAT-$suffix\",\"name\":\"Catalog Company\",\"currencyCode\":\"EGP\",\"timeZoneId\":\"Egypt Standard Time\"}" | jq -r '.id')"
 company_b="$(post_json /api/companies "{\"code\":\"CATB-$suffix\",\"name\":\"Other Catalog Company\",\"currencyCode\":\"EGP\",\"timeZoneId\":\"Egypt Standard Time\"}" | jq -r '.id')"
 base="/api/companies/$company_a/catalog"
 category_root="$(post_json "$base/categories" '{"code":"FOOD","name":"Food","parentCategoryId":null}' | jq -r '.id')"
 category_child="$(post_json "$base/categories" "{\"code\":\"DRINKS\",\"name\":\"Drinks\",\"parentCategoryId\":\"$category_root\"}" | jq -r '.id')"
 
-cycle_status="$(status_json "$base/categories/$category_root" '{"code":"FOOD","name":"Food","parentCategoryId":"'"$category_child"'"}')"
+cycle_status="$(status_put "$base/categories/$category_root" '{"code":"FOOD","name":"Food","parentCategoryId":"'"$category_child"'"}')"
 test "$cycle_status" = "400"
 
 unit_piece="$(post_json "$base/units" '{"code":"PCS","name":"Piece","decimalPlaces":0}' | jq -r '.id')"
