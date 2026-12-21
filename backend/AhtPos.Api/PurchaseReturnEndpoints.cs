@@ -153,11 +153,19 @@ public static class PurchaseReturnEndpoints
         if(status!=0){await tx.RollbackAsync(ct);return Results.Conflict(new{error="مرتجع المشتريات ليس في حالة مسودة."});}
         if(await InventoryData.IsWarehouseCountLockedAsync(cn,tx,companyId,warehouseId,ct)){await tx.RollbackAsync(ct);return Results.Conflict(new{error="المخزن مقفل بسبب جرد مقدم."});}
         const string activeSql="""
-            SELECT CASE WHEN EXISTS(SELECT 1 FROM pos.Suppliers s INNER JOIN pos.Warehouses w ON w.CompanyId=s.CompanyId
-              WHERE s.CompanyId=@CompanyId AND s.SupplierId=@SupplierId AND s.IsActive=1 AND w.WarehouseId=@WarehouseId AND w.IsActive=1)
-            THEN 1 ELSE 0 END;
+            SELECT CASE WHEN EXISTS(
+                SELECT 1 FROM pos.Companies c
+                INNER JOIN pos.Branches b ON b.CompanyId=c.CompanyId AND b.BranchId=@BranchId
+                INNER JOIN pos.Warehouses w ON w.CompanyId=c.CompanyId AND w.BranchId=b.BranchId AND w.WarehouseId=@WarehouseId
+                INNER JOIN pos.Suppliers s ON s.CompanyId=c.CompanyId AND s.SupplierId=@SupplierId
+                WHERE c.CompanyId=@CompanyId AND c.IsActive=1 AND b.IsActive=1 AND w.IsActive=1 AND s.IsActive=1
+            ) THEN 1 ELSE 0 END;
             """;
-        await using(var active=new SqlCommand(activeSql,cn,tx)){InventoryData.AddGuid(active,"@CompanyId",companyId);InventoryData.AddGuid(active,"@SupplierId",supplierId);InventoryData.AddGuid(active,"@WarehouseId",warehouseId);if(Convert.ToInt32(await active.ExecuteScalarAsync(ct))!=1){await tx.RollbackAsync(ct);return Results.Conflict(new{error="المورد أو المخزن غير نشط."});}}
+        await using(var active=new SqlCommand(activeSql,cn,tx))
+        {
+            InventoryData.AddGuid(active,"@CompanyId",companyId);InventoryData.AddGuid(active,"@BranchId",branchId);InventoryData.AddGuid(active,"@SupplierId",supplierId);InventoryData.AddGuid(active,"@WarehouseId",warehouseId);
+            if(Convert.ToInt32(await active.ExecuteScalarAsync(ct))!=1){await tx.RollbackAsync(ct);return Results.Conflict(new{error="الشركة أو الفرع أو المخزن أو المورد غير نشط."});}
+        }
         const string linesSql="SELECT PurchaseReturnLineId,PurchaseInvoiceLineId,ProductId,BaseQuantity,Quantity FROM pos.PurchaseReturnLines WHERE CompanyId=@CompanyId AND PurchaseReturnId=@ReturnId ORDER BY LineNumber;";
         await using var linesCmd=new SqlCommand(linesSql,cn,tx);InventoryData.AddGuid(linesCmd,"@CompanyId",companyId);InventoryData.AddGuid(linesCmd,"@ReturnId",returnId);
         var lines=new List<ReturnPostingLine>();await using(var rd=await linesCmd.ExecuteReaderAsync(ct))while(await rd.ReadAsync(ct))lines.Add(new(rd.GetGuid(0),rd.IsDBNull(1)?null:rd.GetGuid(1),rd.GetGuid(2),rd.GetDecimal(3),rd.GetDecimal(4)));
