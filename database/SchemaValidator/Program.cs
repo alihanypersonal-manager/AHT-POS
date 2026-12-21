@@ -4,7 +4,7 @@ var connectionString = Environment.GetEnvironmentVariable("AHT_POS_TEST_CONNECTI
     ?? throw new InvalidOperationException("AHT_POS_TEST_CONNECTION_STRING is required.");
 var migrationPaths = args.Length > 0
     ? args
-    : new[] { "database/migrations/001_initial_core.sql", "database/migrations/002_product_catalog.sql", "database/migrations/003_inventory_operations.sql" };
+    : new[] { "database/migrations/001_initial_core.sql", "database/migrations/002_product_catalog.sql", "database/migrations/003_inventory_operations.sql", "database/migrations/004_purchasing.sql" };
 
 await using var connection = new SqlConnection(connectionString);
 for (var attempt = 1; ; attempt++)
