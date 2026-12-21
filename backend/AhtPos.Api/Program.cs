@@ -18,6 +18,7 @@ if (app.Environment.IsDevelopment())
 {
     app.MapCompanyStructureEndpoints();
     app.MapCatalogEndpoints();
+    app.MapStockDocumentEndpoints();
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
