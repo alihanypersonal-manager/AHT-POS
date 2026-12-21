@@ -53,6 +53,8 @@ qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg 
 avg="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .averageUnitCost')"
 test "$(jq -n --argjson qty "$qty" '$qty == 10')" = "true"
 test "$(jq -n --argjson avg "$avg" '$avg == 12.5')" = "true"
+deactivate_stocked_product_status="$(curl --silent --output /tmp/aht-pos-deactivate-stocked.json --write-out '%{http_code}' -X DELETE "$api$catalog/products/$product")"
+test "$deactivate_stocked_product_status" = "409"
 
 issue="$(post_json "$documents" "$(jq -n --arg no "IS-$suffix" --arg date "$today" --arg now "$now" --arg key "issue-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Test issue",idempotencyKey:$key}')" | jq -r '.id')"
 post_json "$documents/$issue/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:4,unitCost:null,description:"Issue"}')" >/dev/null
