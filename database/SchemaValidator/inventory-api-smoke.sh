@@ -42,7 +42,7 @@ curl --silent --show-error --fail-with-body -X POST "$api$documents/$receipt/pos
 balance_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-balances"
 qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
 avg="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .averageUnitCost')"
-test "$qty" = "10"
+test "$(jq -n --argjson qty "$qty" '$qty == 10')" = "true"
 test "$(jq -n --argjson avg "$avg" '$avg == 12.5')" = "true"
 
 issue="$(post_json "$documents" "$(jq -n --arg no "IS-$suffix" --arg date "$today" --arg now "$now" --arg key "issue-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Test issue",idempotencyKey:$key}')" | jq -r '.id')"
@@ -51,7 +51,7 @@ curl --silent --show-error --fail-with-body -X POST "$api$documents/$issue/post"
 curl --silent --show-error --fail-with-body -X POST "$api$documents/$issue/post" >/dev/null
 qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
 avg="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .averageUnitCost')"
-test "$qty" = "6"
+test "$(jq -n --argjson qty "$qty" '$qty == 6')" = "true"
 test "$(jq -n --argjson avg "$avg" '$avg == 12.5')" = "true"
 
 overissue="$(post_json "$documents" "$(jq -n --arg no "OV-$suffix" --arg date "$today" --arg now "$now" --arg key "over-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Over issue",idempotencyKey:$key}')" | jq -r '.id')"
@@ -61,14 +61,14 @@ test "$overissue_status" = "409"
 overissue_state="$(curl --silent --show-error --fail-with-body "$documents" | jq -r --arg id "$overissue" '.[] | select(.id==$id) | .status')"
 test "$overissue_state" = "0"
 qty_after_reject="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
-test "$qty_after_reject" = "6"
+test "$(jq -n --argjson qty "$qty_after_reject" '$qty == 6')" = "true"
 
 weighted_receipt="$(post_json "$documents" "$(jq -n --arg no "WR-$suffix" --arg date "$today" --arg now "$now" --arg key "weighted-$suffix" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Weighted average receipt",idempotencyKey:$key}')" | jq -r '.id')"
 post_json "$documents/$weighted_receipt/lines" "$(jq -n --arg product "$product" --arg unit "$carton" '{productId:$product,unitId:$unit,quantity:2,unitCost:120,description:"Two cartons"}')" >/dev/null
 curl --silent --show-error --fail-with-body -X POST "$api$documents/$weighted_receipt/post" >/dev/null
 qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
 avg="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .averageUnitCost')"
-test "$qty" = "30"
+test "$(jq -n --argjson qty "$qty" '$qty == 30')" = "true"
 test "$(jq -n --argjson avg "$avg" '$avg == 10.5')" = "true"
 
 movement_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-movements?productId=$product"
