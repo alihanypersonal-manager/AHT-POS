@@ -101,9 +101,8 @@ public static class StockDocumentEndpoints
         await using var cmd=new SqlCommand(sql,cn,tx);
         InventoryData.AddGuid(cmd,"@CompanyId",companyId);InventoryData.AddGuid(cmd,"@DocumentId",documentId);InventoryData.AddGuid(cmd,"@ProductId",input.ProductId);InventoryData.AddGuid(cmd,"@UnitId",input.UnitId);
         InventoryData.AddDecimal(cmd,"@Quantity",input.Quantity);InventoryData.AddDecimal(cmd,"@Factor",unit.ConversionToBase,19,6);InventoryData.AddDecimal(cmd,"@BaseQuantity",baseQuantity);
-        cmd.Parameters.Add("@UnitCost",SqlDbType.Decimal).Value=(object?)input.UnitCost??DBNull.Value;
-        if(input.UnitCost is decimal cost)cmd.Parameters["@UnitCost"].Precision=19;
-        if(input.UnitCost is decimal costScale)cmd.Parameters["@UnitCost"].Scale=4;
+        var unitCostParameter=cmd.Parameters.Add("@UnitCost",SqlDbType.Decimal);
+        unitCostParameter.Precision=19;unitCostParameter.Scale=4;unitCostParameter.Value=(object?)input.UnitCost??DBNull.Value;
         cmd.Parameters.Add("@LineCost",SqlDbType.Decimal).Value=input.UnitCost is decimal unitCost?InventoryData.RoundCost(input.Quantity*unitCost):DBNull.Value;
         cmd.Parameters["@LineCost"].Precision=19;cmd.Parameters["@LineCost"].Scale=4;
         cmd.Parameters.Add("@Description",SqlDbType.NVarChar,200).Value=(object?)input.Description??unit.ProductName;
@@ -168,6 +167,19 @@ public static class StockDocumentEndpoints
         }
         if(status==1){await tx.RollbackAsync(ct);return Results.NoContent();}
         if(status!=0){await tx.RollbackAsync(ct);return Results.Conflict(new{error="المستند ليس في حالة مسودة."});}
+        await using(var activeWarehouse=new SqlCommand("""
+            SELECT CASE WHEN EXISTS(
+                SELECT 1 FROM pos.Companies c
+                INNER JOIN pos.Branches b ON b.CompanyId=c.CompanyId
+                INNER JOIN pos.Warehouses w ON w.CompanyId=b.CompanyId AND w.BranchId=b.BranchId
+                WHERE c.CompanyId=@CompanyId AND c.IsActive=1 AND b.BranchId=@BranchId AND b.IsActive=1
+                  AND w.WarehouseId=@WarehouseId AND w.IsActive=1
+            ) THEN 1 ELSE 0 END;
+            """,cn,tx))
+        {
+            InventoryData.AddGuid(activeWarehouse,"@CompanyId",companyId);InventoryData.AddGuid(activeWarehouse,"@BranchId",branchId);InventoryData.AddGuid(activeWarehouse,"@WarehouseId",warehouseId);
+            if(Convert.ToInt32(await activeWarehouse.ExecuteScalarAsync(ct))!=1){await tx.RollbackAsync(ct);return Results.Conflict(new{error="الشركة أو الفرع أو المخزن غير نشط."});}
+        }
         if(await InventoryData.IsWarehouseCountLockedAsync(cn,tx,companyId,warehouseId,ct)){await tx.RollbackAsync(ct);return Results.Conflict(new{error="المخزن مقفل بسبب جرد مقدم؛ اعتمد الجرد أو ألغِه أولًا."});}
         const string linesSql="SELECT StockDocumentLineId,ProductId,BaseQuantity,ConversionToBaseSnapshot,UnitCost FROM pos.StockDocumentLines WHERE CompanyId=@CompanyId AND StockDocumentId=@DocumentId ORDER BY LineNumber;";
         await using var linesCmd=new SqlCommand(linesSql,cn,tx);InventoryData.AddGuid(linesCmd,"@CompanyId",companyId);InventoryData.AddGuid(linesCmd,"@DocumentId",documentId);
