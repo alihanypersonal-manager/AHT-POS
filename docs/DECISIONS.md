@@ -83,3 +83,9 @@
 - A submitted stock count temporarily locks postings to its warehouse until approval or cancellation, preventing movement drift between the count snapshot and adjustment.
 - Count variances are valued at the warehouse's current weighted-average cost; a positive variance in a zero-cost warehouse starts with zero cost.
 - Posted stock documents and movements cannot be edited or deleted; use reversal or adjustment documents.
+
+
+## 12. Inventory movement identifiers
+- StockMovement MovementType: 1 = receipt, 2 = issue, 3 = transfer-out, 4 = transfer-in, 5 = count increase, 6 = count decrease.
+- StockMovement SourceDocumentType: 1 = stock receipt, 2 = stock issue, 3 = warehouse transfer, 4 = stock count.
+- StockBalances is a per-company, per-warehouse, per-product projection. Every balance change must be accompanied by one or more immutable StockMovements in the same transaction.
