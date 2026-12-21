@@ -205,22 +205,21 @@ public static class CatalogEndpoints
     {
         var invalid=ValidateProduct(input);if(invalid is not null)return Results.BadRequest(new{error=invalid});
         await using var cn=new SqlConnection(Cs(config));await cn.OpenAsync(ct);await using var tx=(SqlTransaction)await cn.BeginTransactionAsync(ct);
+        const string currentUnitSql="SELECT UnitId FROM pos.Products WHERE CompanyId=@CompanyId AND ProductId=@ProductId;";
+        await using var currentUnit=new SqlCommand(currentUnitSql,cn,tx);G(currentUnit,"@CompanyId",companyId);G(currentUnit,"@ProductId",productId);
+        var currentUnitValue=await currentUnit.ExecuteScalarAsync(ct);
+        if(currentUnitValue is not Guid currentUnitId){await tx.RollbackAsync(ct);return Results.NotFound();}
+        if(currentUnitId!=input.UnitId){await tx.RollbackAsync(ct);return Results.Conflict(new{error="لا يمكن تغيير الوحدة الأساسية بعد إنشاء المنتج؛ استخدم تحويلات الوحدات البديلة لتجنب تغيير معنى الأرصدة."});}
         const string sql="""
-            UPDATE p SET CategoryId=@CategoryId,UnitId=@UnitId,TaxProfileId=@TaxProfileId,Sku=@Sku,Name=@Name,Description=@Description,ProductType=@Type,TrackInventory=@Track
+            UPDATE p SET CategoryId=@CategoryId,TaxProfileId=@TaxProfileId,Sku=@Sku,Name=@Name,Description=@Description,ProductType=@Type,TrackInventory=@Track
             FROM pos.Products p
             WHERE p.CompanyId=@CompanyId AND p.ProductId=@ProductId
-              AND EXISTS(SELECT 1 FROM pos.Units WHERE CompanyId=@CompanyId AND UnitId=@UnitId AND IsActive=1)
               AND (@CategoryId IS NULL OR EXISTS(SELECT 1 FROM pos.Categories WHERE CompanyId=@CompanyId AND CategoryId=@CategoryId AND IsActive=1))
               AND (@TaxProfileId IS NULL OR EXISTS(SELECT 1 FROM pos.TaxProfiles WHERE CompanyId=@CompanyId AND TaxProfileId=@TaxProfileId AND IsActive=1));
             """;
         await using var cmd=new SqlCommand(sql,cn,tx);G(cmd,"@CompanyId",companyId);G(cmd,"@ProductId",productId);BindProductFields(cmd,input);
         try{
             if(await cmd.ExecuteNonQueryAsync(ct)==0){await tx.RollbackAsync(ct);return Results.NotFound();}
-            // The base unit cannot silently change once alternate units exist; use the explicit conversion workflow.
-            await using var baseUpdate=new SqlCommand("UPDATE pos.ProductUnits SET IsBaseUnit=0 WHERE CompanyId=@CompanyId AND ProductId=@ProductId AND IsBaseUnit=1; UPDATE pos.ProductUnits SET IsBaseUnit=1,ConversionToBase=1,IsActive=1 WHERE CompanyId=@CompanyId AND ProductId=@ProductId AND UnitId=@UnitId;",cn,tx);
-            G(baseUpdate,"@CompanyId",companyId);G(baseUpdate,"@ProductId",productId);G(baseUpdate,"@UnitId",input.UnitId);
-            var changed=await baseUpdate.ExecuteNonQueryAsync(ct);
-            if(changed==0){await tx.RollbackAsync(ct);return Results.Conflict(new{error="الوحدة الأساسية الجديدة غير مسجلة لهذا المنتج؛ أضفها كوحدة بديلة أولًا."});}
             await tx.CommitAsync(ct);return Results.NoContent();
         }catch(SqlException ex)when(ex.Number is 2601 or 2627){await tx.RollbackAsync(ct);return Conflict("كود SKU مستخدم داخل الشركة.");}
     }
