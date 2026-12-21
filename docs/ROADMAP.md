@@ -12,11 +12,11 @@
 - [ ] Complete physical data dictionary and customer design review.
 
 ## Phase 1 — Companies, branches, and warehouses
-- [ ] Company create, read, update, and deactivate workflows.
-- [ ] Branch create, read, update, and deactivate workflows.
-- [ ] Warehouse create, read, update, and deactivate workflows.
-- [ ] Enforce company/branch ownership in database queries and constraints.
-- [ ] Frontend management screens with Arabic RTL validation and API integration.
+- [x] Company create, read, update, and deactivate API workflows (parameterized SQL).
+- [x] Branch create, read, update, and deactivate API workflows scoped to CompanyId.
+- [x] Warehouse create, read, update, and deactivate API workflows scoped to CompanyId + BranchId.
+- [x] Enforce company/branch ownership in the existing composite foreign keys and scoped API queries.
+- [x] Frontend Arabic RTL management screens with API integration, selection, validation, edit, and soft-deactivation.
 - [ ] Automated API and tenant-isolation tests.
 - [ ] Execute schema and workflows against SQL Server.
 
@@ -112,9 +112,10 @@
 ## Current verified status
 - [x] Initial requirements, architecture, decisions, and logical ERD are committed.
 - [x] Initial SQL Server migration contains Companies, Branches, and Warehouses with company-scoped keys and foreign keys.
-- [x] Frontend and backend scaffolds are committed.
-- [x] CI run #6 passed frontend typecheck/build and backend restore/build.
-- [ ] Phase 1 business endpoints and management UI are not yet implemented.
+- [x] Phase 1 API endpoints and Arabic RTL management UI are committed.
+- [x] CI run #10 (2026-12-21) passed backend restore/build and frontend typecheck/production build.
+- [x] Latest frontend proxy configuration passed TypeScript typecheck in run #13; its full build and backend job were still running at last check.
+- [ ] Phase 1 API/database integration tests are not yet implemented.
 - [ ] SQL migration has not been executed against SQL Server.
 - [ ] No application-level workflow tests or production deployment have been completed.
 
