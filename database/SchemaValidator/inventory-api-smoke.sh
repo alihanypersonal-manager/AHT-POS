@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${AHT_POS_TEST_CONNECTION_STRING:?AHT_POS_TEST_CONNECTION_STRING is required}"
+export ASPNETCORE_ENVIRONMENT=Development
+export ConnectionStrings__AhtPos="$AHT_POS_TEST_CONNECTION_STRING"
+
+dotnet run --project backend/AhtPos.Api/AhtPos.Api.csproj --configuration Release --no-launch-profile --urls http://127.0.0.1:5082 > /tmp/aht-pos-inventory-api.log 2>&1 &
+API_PID=$!
+cleanup() { kill "$API_PID" 2>/dev/null || true; wait "$API_PID" 2>/dev/null || true; }
+trap cleanup EXIT
+ready=0
+for attempt in $(seq 1 45); do
+  if curl --silent --fail http://127.0.0.1:5082/health/live >/dev/null; then ready=1; break; fi
+  sleep 2
+done
+if [ "$ready" -ne 1 ]; then cat /tmp/aht-pos-inventory-api.log; exit 1; fi
+
+api=http://127.0.0.1:5082
+suffix="$(date +%s)-$RANDOM"
+post_json() { curl --silent --show-error --fail-with-body -H 'Content-Type: application/json' -d "$2" "$api$1"; }
+status_json() { curl --silent --output /tmp/aht-pos-inventory-response.json --write-out '%{http_code}' --silent --show-error -H 'Content-Type: application/json' -d "$2" "$api$1"; }
+
+company="$(post_json /api/companies "$(jq -n --arg code "INV-$suffix" '{code:$code,name:"Inventory Company",currencyCode:"EGP",timeZoneId:"Egypt Standard Time"}')" | jq -r '.id')"
+branch="$(post_json "/api/companies/$company/branches" '{"code":"MAIN","name":"Main Branch"}' | jq -r '.id')"
+warehouse="$(post_json "/api/companies/$company/branches/$branch/warehouses" '{"code":"MAIN","name":"Main Warehouse"}' | jq -r '.id')"
+other_warehouse="$(post_json "/api/companies/$company/branches/$branch/warehouses" '{"code":"SECOND","name":"Second Warehouse"}' | jq -r '.id')"
+catalog="/api/companies/$company/catalog"
+piece="$(post_json "$catalog/units" '{"code":"PCS","name":"Piece","decimalPlaces":0}' | jq -r '.id')"
+carton="$(post_json "$catalog/units" '{"code":"CTN","name":"Carton","decimalPlaces":0}' | jq -r '.id')"
+post_json "$catalog/products" "$(jq -n --arg unit "$piece" --arg sku "INVSKU-$suffix" '{categoryId:null,unitId:$unit,taxProfileId:null,sku:$sku,name:"Inventory Item",description:null,productType:1,trackInventory:true}')" >/tmp/aht-pos-product.json
+product="$(jq -r '.id' /tmp/aht-pos-product.json)"
+post_json "$catalog/products/$product/units" "$(jq -n --arg unit "$carton" '{unitId:$unit,conversionToBase:12}')" >/dev/null
+
+documents="/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-documents"
+today="$(date -u +%F)"
+now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+receipt_key="receipt-$suffix"
+receipt="$(post_json "$documents" "$(jq -n --arg no "RC-$suffix" --arg date "$today" --arg now "$now" --arg key "$receipt_key" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Opening receipt",idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$documents/$receipt/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:10,unitCost:12.5,description:"Initial stock"}')" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$documents/$receipt/post" >/dev/null
+balance_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-balances"
+qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+avg="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .averageUnitCost')"
+test "$qty" = "10"
+test "$(jq -n --argjson avg "$avg" '$avg == 12.5')" = "true"
+
+issue="$(post_json "$documents" "$(jq -n --arg no "IS-$suffix" --arg date "$today" --arg now "$now" --arg key "issue-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Test issue",idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$documents/$issue/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:4,unitCost:null,description:"Issue"}')" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$documents/$issue/post" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$documents/$issue/post" >/dev/null
+qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+avg="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .averageUnitCost')"
+test "$qty" = "6"
+test "$(jq -n --argjson avg "$avg" '$avg == 12.5')" = "true"
+
+overissue="$(post_json "$documents" "$(jq -n --arg no "OV-$suffix" --arg date "$today" --arg now "$now" --arg key "over-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Over issue",idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$documents/$overissue/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:7,unitCost:null,description:"Should fail"}')" >/dev/null
+overissue_status="$(curl --silent --output /tmp/aht-pos-overissue.json --write-out '%{http_code}' -X POST "$api$documents/$overissue/post")"
+test "$overissue_status" = "409"
+overissue_state="$(curl --silent --show-error --fail-with-body "$documents" | jq -r --arg id "$overissue" '.[] | select(.id==$id) | .status')"
+test "$overissue_state" = "0"
+qty_after_reject="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+test "$qty_after_reject" = "6"
+
+weighted_receipt="$(post_json "$documents" "$(jq -n --arg no "WR-$suffix" --arg date "$today" --arg now "$now" --arg key "weighted-$suffix" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:"Weighted average receipt",idempotencyKey:$key}')" | jq -r '.id')"
+post_json "$documents/$weighted_receipt/lines" "$(jq -n --arg product "$product" --arg unit "$carton" '{productId:$product,unitId:$unit,quantity:2,unitCost:120,description:"Two cartons"}')" >/dev/null
+curl --silent --show-error --fail-with-body -X POST "$api$documents/$weighted_receipt/post" >/dev/null
+qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
+avg="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .averageUnitCost')"
+test "$qty" = "30"
+test "$(jq -n --argjson avg "$avg" '$avg == 10.5')" = "true"
+
+movement_url="$api/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-movements?productId=$product"
+movement_count="$(curl --silent --show-error --fail-with-body "$movement_url" | jq 'length')"
+test "$movement_count" -eq 3
+movement_sum="$(curl --silent --show-error --fail-with-body "$movement_url" | jq '[.[].quantityDelta] | add')"
+test "$(jq -n --argjson total "$movement_sum" '$total == 30')" = "true"
+
+duplicate_key_status="$(status_json "$documents" "$(jq -n --arg no "DUP-$suffix" --arg date "$today" --arg now "$now" --arg key "$receipt_key" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')")"
+test "$duplicate_key_status" = "409"
+
+service="$(post_json "$catalog/products" "$(jq -n --arg unit "$piece" --arg sku "SERVICE-$suffix" '{categoryId:null,unitId:$unit,taxProfileId:null,sku:$sku,name:"Service",description:null,productType:2,trackInventory:false}')" | jq -r '.id')"
+service_doc="$(post_json "$documents" "$(jq -n --arg no "SV-$suffix" --arg date "$today" --arg now "$now" --arg key "service-$suffix" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+service_line_status="$(status_json "$documents/$service_doc/lines" "$(jq -n --arg product "$service" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:1,unitCost:1,description:null}')")"
+test "$service_line_status" = "400"
+
+other_company="$(post_json /api/companies "$(jq -n --arg code "OTHER-$suffix" '{code:$code,name:"Other Company",currencyCode:"EGP",timeZoneId:"Egypt Standard Time"}')" | jq -r '.id')"
+other_branch="$(post_json "/api/companies/$other_company/branches" '{"code":"MAIN","name":"Other Branch"}' | jq -r '.id')"
+other_wh="$(post_json "/api/companies/$other_company/branches/$other_branch/warehouses" '{"code":"MAIN","name":"Other Warehouse"}' | jq -r '.id')"
+other_docs="/api/companies/$other_company/branches/$other_branch/warehouses/$other_wh/stock-documents"
+cross_doc="$(post_json "$other_docs" "$(jq -n --arg no "CROSS-$suffix" --arg date "$today" --arg now "$now" --arg key "cross-$suffix" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+cross_line_status="$(status_json "$other_docs/$cross_doc/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:1,unitCost:1,description:null}')")"
+test "$cross_line_status" = "400"
+
+echo "Inventory API smoke tests passed: receipt, weighted-average costing, issue, idempotent posting, negative-stock rejection with rollback, unit conversion, movement history, service exclusion, and tenant isolation."
