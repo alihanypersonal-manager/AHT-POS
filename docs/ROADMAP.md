@@ -1,0 +1,83 @@
+# AHT POS — Delivery Roadmap
+
+**Progress rule:** A task is complete only when its output exists and has been verified. Documentation does not count as implemented application functionality.
+
+## Phase 0 — Product and technical baseline
+- [x] Confirm target audience: retail and restaurants.
+- [x] Confirm hybrid offline/online operation.
+- [x] Confirm POS foundation with ERP expansion path.
+- [x] Record initial technology direction.
+- [x] Create initial requirements baseline.
+- [x] Record initial architecture and database domains.
+- [ ] Validate open architecture decisions.
+- [ ] Produce reviewed ERD and data dictionary.
+
+## Phase 1 — Repository and engineering foundation
+- [x] Initialize repository documentation.
+- [ ] Create frontend application scaffold.
+- [ ] Create ASP.NET Core API scaffold.
+- [ ] Configure local development environment.
+- [ ] Add environment configuration and secret handling.
+- [ ] Add automated build and test workflow.
+- [ ] Add code formatting and static analysis.
+
+## Phase 2 — Identity and company structure
+- [ ] Authentication and session lifecycle.
+- [ ] Companies and branches.
+- [ ] Roles, permissions, and branch access.
+- [ ] Tenant isolation tests and audit baseline.
+
+## Phase 3 — Catalog and inventory
+- [ ] Products, categories, units, and barcodes.
+- [ ] Warehouses and stock movements.
+- [ ] Stock balances and adjustments.
+- [ ] Transfers and stock counts.
+- [ ] Costing policy and valuation tests.
+
+## Phase 4 — Sales and checkout
+- [ ] POS screen and barcode workflow.
+- [ ] Discounts and tax configuration.
+- [ ] Cash, card, and mixed payments.
+- [ ] Receipt output and device compatibility.
+- [ ] Returns, voids, and refunds.
+- [ ] Cash shifts and reconciliation.
+
+## Phase 5 — Offline operation and synchronization
+- [ ] IndexedDB persistence and outbox.
+- [ ] Operation IDs and idempotency API.
+- [ ] Retry, rejection, and conflict handling.
+- [ ] Multi-device offline policy.
+- [ ] Synchronization integration tests.
+
+## Phase 6 — Purchasing and accounting
+- [ ] Customers and suppliers.
+- [ ] Purchase invoices and returns.
+- [ ] Payments and collections.
+- [ ] Chart of accounts and fiscal periods.
+- [ ] Balanced posting rules.
+- [ ] Reversals and closed-period protection.
+
+## Phase 7 — Restaurant operations
+- [ ] Tables and order types.
+- [ ] Kitchen tickets and status flow.
+- [ ] Recipes and ingredient consumption.
+- [ ] Kitchen printer / display integration.
+
+## Phase 8 — Reporting and operations
+- [ ] Sales and cashier reports.
+- [ ] Inventory and purchasing reports.
+- [ ] Accounting and cash reports.
+- [ ] Audit review and operational monitoring.
+- [ ] Backup and restore test.
+
+## Phase 9 — Subscription, release, and deployment
+- [ ] Plans and feature entitlements.
+- [ ] License activation and offline policy.
+- [ ] Security and acceptance test suite.
+- [ ] Server deployment automation.
+- [ ] Pilot installation and first test release.
+
+## Verified status at initialization
+- Repository exists and was confirmed accessible.
+- Repository was empty before this documentation initialization.
+- No application code, automated tests, CI/CD, or server deployment are complete.
