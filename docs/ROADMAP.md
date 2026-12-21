@@ -8,7 +8,7 @@
 - [x] Confirm hybrid offline/online direction and ERP-ready foundation.
 - [x] Record requirements, architecture, decisions, and logical ERD.
 - [x] Draft initial SQL Server core schema (migration 001).
-- [ ] Execute and validate migration against SQL Server.
+- [x] Execute and validate migration 001 against SQL Server 2022 in CI (run #18 passed).
 - [ ] Complete physical data dictionary and customer design review.
 
 ## Phase 1 — Companies, branches, and warehouses
