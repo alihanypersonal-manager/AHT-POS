@@ -24,6 +24,7 @@ if (app.Environment.IsDevelopment())
     app.MapSupplierEndpoints();
     app.MapPurchaseInvoiceEndpoints();
     app.MapPaymentMethodEndpoints();
+    app.MapSupplierPaymentEndpoints();
 }
 
 app.MapGet("/health/live", () => Results.Ok(new
