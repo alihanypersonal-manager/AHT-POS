@@ -49,3 +49,27 @@ jobs:
         run: dotnet restore backend/AhtPos.Api/AhtPos.Api.csproj
       - name: Build
         run: dotnet build backend/AhtPos.Api/AhtPos.Api.csproj --configuration Release --no-restore
+
+  database:
+    name: SQL Server migration and tenant integrity smoke tests
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: ${{ format('AhtPos_CI_{0}_Pass!', github.run_id) }}
+          MSSQL_PID: Developer
+        ports:
+          - 1433:1433
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Execute migration and verify tenant constraints
+        env:
+          AHT_POS_TEST_CONNECTION_STRING: ${{ format('Server=localhost,1433;Database=master;User Id=sa;Password=AhtPos_CI_{0}_Pass!;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5', github.run_id) }}
+        run: dotnet run --project database/SchemaValidator/SchemaValidator.csproj --configuration Release
