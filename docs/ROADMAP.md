@@ -44,6 +44,8 @@
 - [ ] Inventory screens, reports, and automated transaction tests.
 
 ## Phase 4 — Purchasing, suppliers, and returns
+- [x] Purchasing design and subledger rules documented in docs/PURCHASING-DESIGN.md.
+- [x] Migration 004 adds supplier contact fields, purchase invoices/lines, supplier payments, and purchase returns/lines; SQL Server validation pending CI run #87.
 - [ ] Supplier master data.
 - [ ] Purchase invoices and line validation.
 - [ ] Supplier returns and credit adjustments.
