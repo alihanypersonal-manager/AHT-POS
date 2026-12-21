@@ -50,7 +50,8 @@
 - [x] Purchase invoice draft/line/tax calculation and atomic stock-receipt posting APIs implemented.
 - [x] Supplier payment partial/unallocated posting and supplier statement APIs implemented.
 - [x] Purchase return draft/line and atomic stock-decrease posting APIs implemented.
-- [ ] End-to-end purchasing API tests for tax totals, invoice receipts, payment limits, returns, and supplier statement (CI run #109 pending).
+- [x] End-to-end purchasing API tests for tax inclusive/exclusive totals, weighted-average invoice receipts, partial/unallocated payments, overpayment rejection, return valuation/quantity limits, and supplier statement (CI run #109 passed).
+- [ ] Revalidate the latest active-supplier/warehouse checks and invoice-return/payment serialization changes (CI runs #112–#113 pending).
 - [ ] Supplier master data.
 - [ ] Purchase invoices and line validation.
 - [ ] Supplier returns and credit adjustments.
