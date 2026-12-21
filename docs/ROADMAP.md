@@ -17,16 +17,16 @@
 - [x] Warehouse create, read, update, and deactivate API workflows scoped to CompanyId + BranchId.
 - [x] Enforce company/branch ownership in the existing composite foreign keys and scoped API queries.
 - [x] Frontend Arabic RTL management screens with API integration, selection, validation, edit, and soft-deactivation.
-- [ ] Verify API smoke suite for company/branch/warehouse CRUD, tenant boundary, and cascading deactivation (script added; CI run #20 pending).
-- [ ] Confirm SQL migration and tenant-integrity smoke tests pass in CI (validator harness added; latest run #15 pending).
+- [x] Verify API smoke suite for company/branch/warehouse CRUD, tenant boundary, and cascading deactivation (CI run #20 passed).
+- [x] Confirm SQL migration 001 and tenant-integrity smoke tests pass in CI (CI run #20 passed).
 
 ## Phase 2 — Products, categories, units, and barcodes
-- [ ] Category hierarchy and lifecycle.
-- [ ] Units and decimal precision.
-- [ ] Product catalog, SKU uniqueness, and active state.
-- [ ] Multiple barcodes with company-scoped uniqueness.
-- [ ] Product management screens and API validation.
-- [ ] Automated catalog tests.
+- [ ] Category hierarchy and lifecycle (API and RTL UI committed; CI validation pending).
+- [ ] Units and decimal precision, including per-product conversion units (API/UI and migration 002 committed; CI validation pending).
+- [ ] Product catalog, SKU uniqueness, description, type, tracking flag, and active state (API/UI committed; CI validation pending).
+- [ ] Multiple barcodes with company-scoped uniqueness and one primary barcode per product (API/UI and filtered unique index committed; CI validation pending).
+- [ ] Product management screens and API validation (committed; CI validation pending).
+- [ ] Automated catalog tests (SQL Server/API smoke suite added; CI run #31 in progress).
 
 ## Phase 3 — Inventory and stock operations
 - [ ] Stock receipt and issue documents.
@@ -107,7 +107,8 @@
 - [x] ASP.NET Core API scaffold and health endpoints.
 - [x] GitHub Actions frontend typecheck/build and backend restore/build.
 - [x] Successful CI run #6 on 2026-12-21 (frontend and backend jobs passed).
-- [ ] Automated application tests, code analysis, and SQL Server runtime validation.
+- [x] Automated SQL Server migration and company-structure API smoke tests (CI run #20).
+- [ ] Catalog API integration tests and final SQL Server validation (CI run #31 in progress).
 
 ## Current verified status
 - [x] Initial requirements, architecture, decisions, and logical ERD are committed.
@@ -115,9 +116,9 @@
 - [x] Phase 1 API endpoints and Arabic RTL management UI are committed.
 - [x] CI run #10 (2026-12-21) passed backend restore/build and frontend typecheck/production build.
 - [x] Latest frontend proxy configuration passed TypeScript typecheck in run #13; its full build and backend job were still running at last check.
-- [x] SQL migration and database tenant-constraint smoke tests passed in CI run #18.
-- [ ] API CRUD smoke suite was added to CI run #20; final result pending.
-- [ ] SQL migration has not yet passed the new SQL Server CI validator; latest run #15 is pending after fixing a vulnerable transitive package warning in the validator.
-- [ ] No application-level workflow tests or production deployment have been completed.
+- [x] SQL migration 001, tenant constraints, and company/branch/warehouse CRUD API smoke tests passed in CI run #20.
+- [x] Catalog migration 002, catalog API, and frontend catalog screens have been committed.
+- [ ] Catalog SQL Server/API smoke tests and full frontend build are pending CI run #31.
+- [ ] No production deployment has been completed.
 
 **Security boundary:** Until phase 10 is completed and verified, the application is development/test only and must not be exposed as an unauthenticated production service.
