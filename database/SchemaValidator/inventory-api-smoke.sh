@@ -103,19 +103,26 @@ test "$overtransfer_status" = "409"
 counts="/api/companies/$company/branches/$branch/warehouses/$warehouse/stock-counts"
 count="$(post_json "$counts" "$(jq -n --arg no "CNT-$suffix" --arg date "$today" --arg key "count-$suffix" '{documentNo:$no,businessDate:$date,notes:"Cycle count",idempotencyKey:$key}')" | jq -r '.id')"
 post_json "$counts/$count/lines" "$(jq -n --arg product "$product" '{productId:$product}')" >/dev/null
+post_json "$counts/$count/lines" "$(jq -n --arg product "$count_product" '{productId:$product}')" >/dev/null
 curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/submit" >/dev/null
 locked_issue="$(post_json "$documents" "$(jq -n --arg no "LOCK-$suffix" --arg date "$today" --arg now "$now" --arg key "locked-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
 post_json "$documents/$locked_issue/lines" "$(jq -n --arg product "$product" --arg unit "$piece" '{productId:$product,unitId:$unit,quantity:1,unitCost:null,description:null}')" >/dev/null
 locked_post_status="$(curl --silent --output /tmp/aht-pos-count-lock.json --write-out '%{http_code}' -X POST "$api$documents/$locked_issue/post")"
 test "$locked_post_status" = "409"
-count_line="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r '.[0].id')"
+count_line="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r --arg product "$product" '.[] | select(.productId==$product) | .id')"
+count_line2="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r --arg product "$count_product" '.[] | select(.productId==$product) | .id')"
 curl --silent --show-error --fail-with-body -H 'Content-Type: application/json' -d '{"countedQuantity":20}' -X PUT "$api$counts/$count/lines/$count_line" >/dev/null
+curl --silent --show-error --fail-with-body -H 'Content-Type: application/json' -d '{"countedQuantity":3}' -X PUT "$api$counts/$count/lines/$count_line2" >/dev/null
 curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/approve" >/dev/null
 curl --silent --show-error --fail-with-body -X POST "$api$counts/$count/approve" >/dev/null
 count_status="$(curl --silent --show-error --fail-with-body "$api$counts" | jq -r --arg id "$count" '.[] | select(.id==$id) | .status')"
 test "$count_status" = "2"
-count_variance="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r '.[0].variance')"
+count_variance="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r --arg product "$product" '.[] | select(.productId==$product) | .variance')"
+count_positive_variance="$(curl --silent --show-error --fail-with-body "$api$counts/$count/lines" | jq -r --arg product "$count_product" '.[] | select(.productId==$product) | .variance')"
 test "$(jq -n --argjson variance "$count_variance" '$variance == -5')" = "true"
+test "$(jq -n --argjson variance "$count_positive_variance" '$variance == 3')" = "true"
+count_product_qty="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$count_product" '.[] | select(.productId==$id) | .quantityOnHand')"
+test "$(jq -n --argjson qty "$count_product_qty" '$qty == 3')" = "true"
 source_after_count="$(curl --silent --show-error --fail-with-body "$balance_url" | jq -r --arg id "$product" '.[] | select(.productId==$id) | .quantityOnHand')"
 test "$(jq -n --argjson qty "$source_after_count" '$qty == 20')" = "true"
 after_count_issue="$(post_json "$documents" "$(jq -n --arg no "AFTER-CNT-$suffix" --arg date "$today" --arg now "$now" --arg key "after-count-$suffix" '{documentType:2,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
@@ -132,6 +139,8 @@ test "$(jq -n --argjson total "$movement_sum" '$total == 19')" = "true"
 
 duplicate_key_status="$(status_json "$documents" "$(jq -n --arg no "DUP-$suffix" --arg date "$today" --arg now "$now" --arg key "$receipt_key" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')")"
 test "$duplicate_key_status" = "409"
+
+count_product="$(post_json "$catalog/products" "$(jq -n --arg unit "$piece" --arg sku "COUNT-$suffix" '{categoryId:null,unitId:$unit,taxProfileId:null,sku:$sku,name:"Count Only Item",description:null,productType:1,trackInventory:true}')" | jq -r '.id')"
 
 service="$(post_json "$catalog/products" "$(jq -n --arg unit "$piece" --arg sku "SERVICE-$suffix" '{categoryId:null,unitId:$unit,taxProfileId:null,sku:$sku,name:"Service",description:null,productType:2,trackInventory:false}')" | jq -r '.id')"
 service_doc="$(post_json "$documents" "$(jq -n --arg no "SV-$suffix" --arg date "$today" --arg now "$now" --arg key "service-$suffix" '{documentType:1,documentNo:$no,businessDate:$date,occurredAtUtc:$now,notes:null,idempotencyKey:$key}')" | jq -r '.id')"
