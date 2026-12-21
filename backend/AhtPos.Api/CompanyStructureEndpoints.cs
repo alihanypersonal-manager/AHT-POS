@@ -97,8 +97,34 @@ public static class CompanyStructureEndpoints
         catch (SqlException ex) when (ex.Number is 2601 or 2627) { return Results.Conflict(new { error = "كود الشركة مستخدم بالفعل." }); }
     }
 
-    private static Task<IResult> DeactivateCompany(Guid companyId, IConfiguration config, CancellationToken ct) =>
-        SetActive("pos.Companies", "CompanyId", companyId, null, null, false, config, ct);
+    private static async Task<IResult> DeactivateCompany(Guid companyId, IConfiguration config, CancellationToken ct)
+    {
+        await using var connection = new SqlConnection(ConnectionString(config));
+        await connection.OpenAsync(ct);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+        await using var company = new SqlCommand(
+            "UPDATE pos.Companies SET IsActive=0 WHERE CompanyId=@CompanyId;", connection, transaction);
+        company.Parameters.Add("@CompanyId", SqlDbType.UniqueIdentifier).Value = companyId;
+        if (await company.ExecuteNonQueryAsync(ct) == 0)
+        {
+            await transaction.RollbackAsync(ct);
+            return Results.NotFound();
+        }
+        await using (var branches = new SqlCommand(
+            "UPDATE pos.Branches SET IsActive=0 WHERE CompanyId=@CompanyId;", connection, transaction))
+        {
+            branches.Parameters.Add("@CompanyId", SqlDbType.UniqueIdentifier).Value = companyId;
+            await branches.ExecuteNonQueryAsync(ct);
+        }
+        await using (var warehouses = new SqlCommand(
+            "UPDATE pos.Warehouses SET IsActive=0 WHERE CompanyId=@CompanyId;", connection, transaction))
+        {
+            warehouses.Parameters.Add("@CompanyId", SqlDbType.UniqueIdentifier).Value = companyId;
+            await warehouses.ExecuteNonQueryAsync(ct);
+        }
+        await transaction.CommitAsync(ct);
+        return Results.NoContent();
+    }
 
     private static async Task<IResult> ListBranches(Guid companyId, IConfiguration config, CancellationToken ct)
     {
@@ -183,7 +209,7 @@ public static class CompanyStructureEndpoints
             INSERT INTO pos.Warehouses (CompanyId, BranchId, Code, Name)
             OUTPUT INSERTED.WarehouseId
             SELECT @CompanyId, @BranchId, @Code, @Name
-            WHERE EXISTS (SELECT 1 FROM pos.Branches WHERE CompanyId=@CompanyId AND BranchId=@BranchId AND IsActive=1);
+            WHERE EXISTS (SELECT 1 FROM pos.Companies c INNER JOIN pos.Branches b ON b.CompanyId=c.CompanyId WHERE c.CompanyId=@CompanyId AND b.BranchId=@BranchId AND c.IsActive=1 AND b.IsActive=1);
             """;
         await using var connection = new SqlConnection(ConnectionString(config));
         await connection.OpenAsync(ct);
