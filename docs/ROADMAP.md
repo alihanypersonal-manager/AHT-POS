@@ -33,7 +33,9 @@
 - [x] Migration 003 for stock documents, transfers, and physical counts; SQL Server migration execution passed in CI run #50.
 - [x] Development APIs for stock receipt/issue posting, balance reads, movement history, warehouse transfers, and count submit/approve workflows.
 - [x] SQL Server API integration tests for weighted average, transfer conservation, negative-stock rollback, idempotency, stock-count locking, approval variance, and lock release (CI run #78 passed).
-- [ ] Inventory workspace UI build and multi-product count flow validation (CI run #81 pending).
+- [x] Multi-product count submission with positive and negative variance adjustments (CI run #82 passed).
+- [x] Arabic RTL inventory workspace for balances, receipts/issues, transfers, multi-product counts, and movement history (TypeScript and production build passed in CI run #82).
+- [ ] Concurrent issue requests cannot overspend stock (expanded race-condition test in CI run #85 pending).
 - [ ] Stock receipt and issue documents.
 - [ ] Warehouse-to-warehouse transfers with paired movements.
 - [ ] Stock counts, variances, and adjustment approval.
