@@ -54,7 +54,7 @@
 - [x] Revalidated active supplier/warehouse checks and serialized purchase return posting against invoice payment posting (CI run #113 passed).
 - [x] Arabic RTL purchasing workspace for suppliers, invoices, tax profiles, supplier payments, returns, and statements; TypeScript and production build passed CI run #119.
 - [x] Final full CI after correcting supplier payment/statement connection scope; migration 004, Backend build, Frontend typecheck/build, and all API smoke suites passed CI run #120.
-- [ ] Expanded purchasing hardening tests for unallocated-credit overpayment and protecting master data referenced by draft invoice/payment (CI run #122 pending).
+- [x] Expanded purchasing hardening tests for unallocated-credit overpayment and protecting product, supplier, and payment-method master data referenced by drafts (CI run #123 passed).
 - [ ] Supplier master data.
 - [ ] Purchase invoices and line validation.
 - [ ] Supplier returns and credit adjustments.
