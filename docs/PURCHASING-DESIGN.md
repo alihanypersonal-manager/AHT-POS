@@ -1,6 +1,6 @@
 # AHT POS — Purchasing, Suppliers, and Returns Design
 
-**Status:** Phase 4 implementation design. The existing Suppliers and PaymentMethods tables from migration 001 are reused; purchasing documents, payments, and returns are added by migration 004.
+**Status:** Implemented and validated by SQL Server/API integration CI run #109; additional supplier/warehouse and invoice-payment/return serialization checks passed in run #113. Production rollout still requires phase 10 security and real-world UAT. The existing Suppliers and PaymentMethods tables from migration 001 are reused; purchasing documents, payments, and returns are added by migration 004.
 
 ## 1. Supplier master
 Extend Suppliers with optional Email, Address, TaxRegistrationNo, and Notes. Keep Code unique per company. Deactivation is blocked while the supplier has posted invoices, unapplied/posted payments, or draft documents requiring cleanup.
