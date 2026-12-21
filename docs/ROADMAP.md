@@ -45,7 +45,12 @@
 
 ## Phase 4 — Purchasing, suppliers, and returns
 - [x] Purchasing design and subledger rules documented in docs/PURCHASING-DESIGN.md.
-- [x] Migration 004 adds supplier contact fields, purchase invoices/lines, supplier payments, and purchase returns/lines; SQL Server validation pending CI run #87.
+- [x] Migration 004 adds supplier contact fields, purchase invoices/lines, supplier payments, and purchase returns/lines; SQL Server execution passed CI run #102.
+- [x] Supplier CRUD, payment-method CRUD, and tax-profile CRUD APIs; supplier CRUD integration tests passed in CI run #102.
+- [x] Purchase invoice draft/line/tax calculation and atomic stock-receipt posting APIs implemented.
+- [x] Supplier payment partial/unallocated posting and supplier statement APIs implemented.
+- [x] Purchase return draft/line and atomic stock-decrease posting APIs implemented.
+- [ ] End-to-end purchasing API tests for tax totals, invoice receipts, payment limits, returns, and supplier statement (CI run #109 pending).
 - [ ] Supplier master data.
 - [ ] Purchase invoices and line validation.
 - [ ] Supplier returns and credit adjustments.
