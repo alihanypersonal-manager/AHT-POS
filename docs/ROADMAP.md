@@ -26,7 +26,7 @@
 - [ ] Product catalog, SKU uniqueness, description, type, tracking flag, and active state (API/UI committed; CI validation pending).
 - [ ] Multiple barcodes with company-scoped uniqueness and one primary barcode per product (API/UI and filtered unique index committed; CI validation pending).
 - [ ] Product management screens and API validation (committed; CI validation pending).
-- [ ] Automated catalog tests (SQL Server/API smoke suite added; CI run #31 in progress).
+- [ ] Automated catalog tests (SQL Server/API smoke suite added; CI run #45 in progress after expanding CRUD tests).
 
 ## Phase 3 — Inventory and stock operations
 - [ ] Stock receipt and issue documents.
@@ -118,7 +118,7 @@
 - [x] Latest frontend proxy configuration passed TypeScript typecheck in run #13; its full build and backend job were still running at last check.
 - [x] SQL migration 001, tenant constraints, and company/branch/warehouse CRUD API smoke tests passed in CI run #20.
 - [x] Catalog migration 002, catalog API, and frontend catalog screens have been committed.
-- [ ] Catalog SQL Server/API smoke tests and full frontend build are pending CI run #31.
+- [ ] Catalog migration and API smoke suite passed initially in CI run #37; expanded update/alternate-unit tests are being rerun in CI run #45 after correcting JSON construction in the test harness.
 - [ ] No production deployment has been completed.
 
 **Security boundary:** Until phase 10 is completed and verified, the application is development/test only and must not be exposed as an unauthenticated production service.
