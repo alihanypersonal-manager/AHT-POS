@@ -78,7 +78,7 @@ payment1="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg invo
 curl --silent --show-error --fail-with-body -X POST "$api$payments/$payment1/post" >/dev/null
 payment2="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg method "$payment_method" --arg date "$today" --arg key "pay2-$suffix" '{supplierId:$supplier,purchaseInvoiceId:null,paymentMethodId:$method,paymentDate:$date,amount:50,reference:"UNALLOCATED",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
 curl --silent --show-error --fail-with-body -X POST "$api$payments/$payment2/post" >/dev/null
-overpay="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg invoice "$invoice" --arg method "$payment_method" --arg date "$today" --arg key "overpay-$suffix" '{supplierId:$supplier,purchaseInvoiceId:$invoice,paymentMethodId:$method,paymentDate:$date,amount:200,reference:"OVERPAY",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
+overpay="$(post_json "$payments" "$(jq -n --arg supplier "$supplier" --arg invoice "$invoice" --arg method "$payment_method" --arg date "$today" --arg key "overpay-$suffix" '{supplierId:$supplier,purchaseInvoiceId:$invoice,paymentMethodId:$method,paymentDate:$date,amount:250,reference:"OVERPAY",notes:null,idempotencyKey:$key}')" | jq -r '.id')"
 overpay_status="$(curl --silent --output /tmp/aht-pos-overpay.json --write-out '%{http_code}' -X POST "$api$payments/$overpay/post")"
 test "$overpay_status" = "409"
 
