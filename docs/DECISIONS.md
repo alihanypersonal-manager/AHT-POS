@@ -87,5 +87,5 @@
 
 ## 12. Inventory movement identifiers
 - StockMovement MovementType: 1 = receipt, 2 = issue, 3 = transfer-out, 4 = transfer-in, 5 = count increase, 6 = count decrease.
-- StockMovement SourceDocumentType: 1 = stock receipt, 2 = stock issue, 3 = warehouse transfer, 4 = stock count, 5 = purchase invoice, 6 = purchase return.
+- StockMovement SourceDocumentType: 1 = stock receipt, 2 = stock issue, 3 = warehouse transfer, 4 = stock count, 5 = purchase invoice, 6 = purchase return, 7 = sales invoice, 8 = sales return.
 - StockBalances is a per-company, per-warehouse, per-product projection. Every balance change must be accompanied by one or more immutable StockMovements in the same transaction.
