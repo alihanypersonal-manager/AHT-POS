@@ -22,8 +22,9 @@ EXEC sys.sp_executesql N'UPDATE pos.SalesInvoices SET IdempotencyKey=CONVERT(nva
 ALTER TABLE pos.SalesInvoices ALTER COLUMN IdempotencyKey nvarchar(100) NOT NULL;
 ALTER TABLE pos.SalesInvoices ADD
     CONSTRAINT UQ_SalesInvoices_Idempotency UNIQUE (CompanyId,IdempotencyKey),
-    CONSTRAINT UQ_SalesInvoices_Company_Customer_Id UNIQUE (CompanyId,CustomerId,SalesInvoiceId),
-    CONSTRAINT CK_Customers_CreditLimit CHECK (CreditLimit IS NULL OR CreditLimit>=0);
+    CONSTRAINT UQ_SalesInvoices_Company_Customer_Id UNIQUE (CompanyId,CustomerId,SalesInvoiceId);
+
+ALTER TABLE pos.Customers ADD CONSTRAINT CK_Customers_CreditLimit CHECK (CreditLimit IS NULL OR CreditLimit>=0);
 
 ALTER TABLE pos.SalesInvoiceLines ADD
     UnitId uniqueidentifier NULL,
