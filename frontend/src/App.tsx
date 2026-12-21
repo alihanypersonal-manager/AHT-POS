@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import CatalogManagement from "./CatalogManagement";
+import InventoryManagement from "./InventoryManagement";
 
 type Company = { id: string; code: string; name: string; currencyCode: string; timeZoneId: string; isActive: boolean };
 type NamedRecord = { id: string; code: string; name: string; isActive: boolean };
@@ -8,7 +9,7 @@ const emptyCompany = { code: "", name: "", currencyCode: "EGP", timeZoneId: "Egy
 const emptyNamed = { code: "", name: "" };
 
 export default function App() {
-  const [activeSection, setActiveSection] = useState<"structure" | "catalog">("structure");
+  const [activeSection, setActiveSection] = useState<"structure" | "catalog" | "inventory">("structure");
   const [companies, setCompanies] = useState<Company[]>([]);
   const [branches, setBranches] = useState<NamedRecord[]>([]);
   const [warehouses, setWarehouses] = useState<NamedRecord[]>([]);
@@ -127,7 +128,7 @@ export default function App() {
           <span className="brand-mark">A</span>
           <span><strong>AHT POS</strong><small>BUSINESS SYSTEMS</small></span>
         </a>
-        <nav className="app-nav"><button className={activeSection === "structure" ? "active" : ""} onClick={() => setActiveSection("structure")}>الشركات والفروع</button><button className={activeSection === "catalog" ? "active" : ""} onClick={() => setActiveSection("catalog")}>المنتجات والكتالوج</button></nav>
+        <nav className="app-nav"><button className={activeSection === "structure" ? "active" : ""} onClick={() => setActiveSection("structure")}>الشركات والفروع</button><button className={activeSection === "catalog" ? "active" : ""} onClick={() => setActiveSection("catalog")}>المنتجات والكتالوج</button><button className={activeSection === "inventory" ? "active" : ""} onClick={() => setActiveSection("inventory")}>المخزون والجرد</button></nav>
         <span className="environment"><i /> نسخة تطوير — دون تسجيل دخول</span>
       </header>
 
@@ -209,7 +210,7 @@ export default function App() {
       </section>
 
       <footer className="footer"><span>AHT POS · المرحلة 1 من 11</span><span>الإيقاف يحافظ على المستندات والحركات التاريخية ولا يحذف البيانات.</span></footer>
-      </> : <CatalogManagement />}
+      </> : activeSection === "catalog" ? <CatalogManagement /> : <InventoryManagement />}
     </main>
   );
 }
