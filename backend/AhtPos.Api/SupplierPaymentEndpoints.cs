@@ -23,6 +23,7 @@ public static class SupplierPaymentEndpoints
             WHERE p.CompanyId=@CompanyId AND (@SupplierId IS NULL OR p.SupplierId=@SupplierId)
             ORDER BY p.PaymentDate DESC,p.CreatedAtUtc DESC;
             """;
+        await using var cn=new SqlConnection(InventoryData.ConnectionString(config));await cn.OpenAsync(ct);
         await using var cmd=new SqlCommand(sql,cn);
         InventoryData.AddGuid(cmd,"@CompanyId",companyId);cmd.Parameters.Add("@SupplierId",SqlDbType.UniqueIdentifier).Value=(object?)supplierId??DBNull.Value;
         await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();
@@ -148,7 +149,7 @@ public static class SupplierPaymentEndpoints
             WHERE (@From IS NULL OR TransactionDate>=@From) AND (@To IS NULL OR TransactionDate<=@To)
             ORDER BY TransactionDate,SortOrder,Reference;
             """;
-        await using var cn=new SqlConnection(InventoryData.ConnectionString(config));await cn.OpenAsync(ct);await using var cmd=new SqlCommand(sql,cn);
+        await using var cmd=new SqlCommand(sql,cn);
         InventoryData.AddGuid(cmd,"@CompanyId",companyId);InventoryData.AddGuid(cmd,"@SupplierId",supplierId);
         cmd.Parameters.Add("@From",SqlDbType.Date).Value=from is DateOnly f?f.ToDateTime(TimeOnly.MinValue):DBNull.Value;
         cmd.Parameters.Add("@To",SqlDbType.Date).Value=to is DateOnly t?t.ToDateTime(TimeOnly.MinValue):DBNull.Value;
