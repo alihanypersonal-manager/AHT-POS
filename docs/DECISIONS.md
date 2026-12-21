@@ -73,3 +73,13 @@
 - Product SKU and barcode values are unique within a company. Each product may have multiple barcodes but at most one primary barcode.
 - Product type values: 1 = inventory item, 2 = service, 3 = non-inventory item. TrackInventory remains an explicit flag and must be configured consistently with the product type.
 - Product and catalog records are deactivated rather than hard-deleted; a unit used by an active product cannot be deactivated.
+
+
+## 11. Inventory operation defaults
+- Inventory quantities are stored in the product base unit; each document line snapshots the selected ProductUnits conversion factor.
+- Stock receipts, issues, transfers, and count adjustments create immutable StockMovements and update StockBalances in one SQL transaction.
+- Moving weighted-average cost is maintained per product and warehouse; issues and transfers out use the source warehouse's current average cost.
+- Negative stock remains disabled by default; a post operation that would overspend a warehouse balance must fail without partial writes.
+- A submitted stock count temporarily locks postings to its warehouse until approval or cancellation, preventing movement drift between the count snapshot and adjustment.
+- Count variances are valued at the warehouse's current weighted-average cost; a positive variance in a zero-cost warehouse starts with zero cost.
+- Posted stock documents and movements cannot be edited or deleted; use reversal or adjustment documents.
