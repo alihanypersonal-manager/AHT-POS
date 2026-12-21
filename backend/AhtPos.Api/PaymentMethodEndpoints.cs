@@ -38,7 +38,7 @@ public static class PaymentMethodEndpoints
     }
     private static async Task<IResult> Deactivate(Guid companyId,Guid paymentMethodId,IConfiguration config,CancellationToken ct)
     {
-        const string sql="UPDATE m SET IsActive=0 FROM pos.PaymentMethods m WHERE m.CompanyId=@CompanyId AND m.PaymentMethodId=@Id AND m.IsActive=1 AND NOT EXISTS(SELECT 1 FROM pos.SupplierPayments p WHERE p.CompanyId=m.CompanyId AND p.PaymentMethodId=m.PaymentMethodId AND p.Status=0);";
+        const string sql="UPDATE m SET IsActive=0 FROM pos.PaymentMethods m WHERE m.CompanyId=@CompanyId AND m.PaymentMethodId=@Id AND m.IsActive=1 AND NOT EXISTS(SELECT 1 FROM pos.SupplierPayments p WHERE p.CompanyId=m.CompanyId AND p.PaymentMethodId=m.PaymentMethodId AND p.Status=0) AND NOT EXISTS(SELECT 1 FROM pos.Payments p WHERE p.CompanyId=m.CompanyId AND p.PaymentMethodId=m.PaymentMethodId AND p.Status=0);";
         await using var cn=new SqlConnection(InventoryData.ConnectionString(config));await cn.OpenAsync(ct);await using var cmd=new SqlCommand(sql,cn);InventoryData.AddGuid(cmd,"@CompanyId",companyId);InventoryData.AddGuid(cmd,"@Id",paymentMethodId);
         if(await cmd.ExecuteNonQueryAsync(ct)>0)return Results.NoContent();
         return Results.Conflict(new{error="لا يمكن إيقاف طريقة الدفع؛ قد تكون مستخدمة في مدفوعات مسودة أو غير موجودة."});
