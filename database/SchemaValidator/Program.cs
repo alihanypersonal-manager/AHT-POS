@@ -28,6 +28,13 @@ await using (var command = connection.CreateCommand())
 }
 Console.WriteLine("Migration 001 executed successfully.");
 
+// The migration sets XACT_ABORT ON for its own atomic execution; disable it for expected constraint-error assertions.
+await using (var sessionOptions = connection.CreateCommand())
+{
+    sessionOptions.CommandText = "SET XACT_ABORT OFF;";
+    await sessionOptions.ExecuteNonQueryAsync();
+}
+
 using var transaction = connection.BeginTransaction();
 var companyA = Guid.NewGuid();
 var companyB = Guid.NewGuid();
