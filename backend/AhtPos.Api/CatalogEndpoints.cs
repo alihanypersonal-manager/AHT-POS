@@ -250,7 +250,9 @@ public static class CatalogEndpoints
               AND NOT EXISTS(SELECT 1 FROM pos.StockBalances b WHERE b.CompanyId=p.CompanyId AND b.ProductId=p.ProductId AND b.QuantityOnHand<>0)
               AND NOT EXISTS(SELECT 1 FROM pos.StockDocumentLines l INNER JOIN pos.StockDocuments d ON d.CompanyId=l.CompanyId AND d.StockDocumentId=l.StockDocumentId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND d.Status=0)
               AND NOT EXISTS(SELECT 1 FROM pos.StockTransferLines l INNER JOIN pos.StockTransfers t ON t.CompanyId=l.CompanyId AND t.StockTransferId=l.StockTransferId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND t.Status=0)
-              AND NOT EXISTS(SELECT 1 FROM pos.StockCountLines l INNER JOIN pos.StockCounts c ON c.CompanyId=l.CompanyId AND c.StockCountId=l.StockCountId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND c.Status IN (0,1));
+              AND NOT EXISTS(SELECT 1 FROM pos.StockCountLines l INNER JOIN pos.StockCounts c ON c.CompanyId=l.CompanyId AND c.StockCountId=l.StockCountId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND c.Status IN (0,1))
+              AND NOT EXISTS(SELECT 1 FROM pos.PurchaseInvoiceLines l INNER JOIN pos.PurchaseInvoices i ON i.CompanyId=l.CompanyId AND i.PurchaseInvoiceId=l.PurchaseInvoiceId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND i.Status=0)
+              AND NOT EXISTS(SELECT 1 FROM pos.PurchaseReturnLines l INNER JOIN pos.PurchaseReturns r ON r.CompanyId=l.CompanyId AND r.PurchaseReturnId=l.PurchaseReturnId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND r.Status=0);
             """;
         await using var cn=new SqlConnection(Cs(config));await cn.OpenAsync(ct);await using var cmd=new SqlCommand(sql,cn);G(cmd,"@CompanyId",companyId);G(cmd,"@ProductId",productId);
         if(await cmd.ExecuteNonQueryAsync(ct)>0)return Results.NoContent();
