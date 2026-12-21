@@ -243,9 +243,19 @@ public static class CatalogEndpoints
     }
     private static async Task<IResult> DeactivateProduct(Guid companyId,Guid productId,IConfiguration config,CancellationToken ct)
     {
-        const string sql="UPDATE pos.Products SET IsActive=0 WHERE CompanyId=@CompanyId AND ProductId=@ProductId;";
+        const string sql="""
+            UPDATE p SET IsActive=0
+            FROM pos.Products p
+            WHERE p.CompanyId=@CompanyId AND p.ProductId=@ProductId
+              AND NOT EXISTS(SELECT 1 FROM pos.StockBalances b WHERE b.CompanyId=p.CompanyId AND b.ProductId=p.ProductId AND b.QuantityOnHand<>0)
+              AND NOT EXISTS(SELECT 1 FROM pos.StockDocumentLines l INNER JOIN pos.StockDocuments d ON d.CompanyId=l.CompanyId AND d.StockDocumentId=l.StockDocumentId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND d.Status=0)
+              AND NOT EXISTS(SELECT 1 FROM pos.StockTransferLines l INNER JOIN pos.StockTransfers t ON t.CompanyId=l.CompanyId AND t.StockTransferId=l.StockTransferId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND t.Status=0)
+              AND NOT EXISTS(SELECT 1 FROM pos.StockCountLines l INNER JOIN pos.StockCounts c ON c.CompanyId=l.CompanyId AND c.StockCountId=l.StockCountId WHERE l.CompanyId=p.CompanyId AND l.ProductId=p.ProductId AND c.Status IN (0,1));
+            """;
         await using var cn=new SqlConnection(Cs(config));await cn.OpenAsync(ct);await using var cmd=new SqlCommand(sql,cn);G(cmd,"@CompanyId",companyId);G(cmd,"@ProductId",productId);
-        return await cmd.ExecuteNonQueryAsync(ct)==0?Results.NotFound():Results.NoContent();
+        if(await cmd.ExecuteNonQueryAsync(ct)>0)return Results.NoContent();
+        await using var exists=new SqlCommand("SELECT COUNT(*) FROM pos.Products WHERE CompanyId=@CompanyId AND ProductId=@ProductId;",cn);G(exists,"@CompanyId",companyId);G(exists,"@ProductId",productId);
+        return Convert.ToInt32(await exists.ExecuteScalarAsync(ct))==0?Results.NotFound():Conflict("لا يمكن إيقاف منتج له رصيد مخزني أو مستند/جرد مسودة أو مقدم.");
     }
 
     private static async Task<IResult> ListBarcodes(Guid companyId,Guid productId,IConfiguration config,CancellationToken ct)
