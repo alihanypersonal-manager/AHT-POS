@@ -30,6 +30,10 @@
 
 ## Phase 3 — Inventory and stock operations
 - [x] Draft inventory posting, weighted-average costing, transfer, and count-lock design documented in docs/INVENTORY-DESIGN.md.
+- [x] Migration 003 for stock documents, transfers, and physical counts; SQL Server migration execution passed in CI run #50.
+- [x] Development APIs for stock receipt/issue posting, balance reads, movement history, warehouse transfers, and count submit/approve workflows.
+- [ ] SQL Server API integration tests for weighted average, transfer conservation, negative-stock rollback, idempotency, and count locking (CI run #77 pending).
+- [ ] Inventory workspace UI build and end-to-end validation.
 - [ ] Stock receipt and issue documents.
 - [ ] Warehouse-to-warehouse transfers with paired movements.
 - [ ] Stock counts, variances, and adjustment approval.
