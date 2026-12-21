@@ -228,6 +228,8 @@ public static class CatalogEndpoints
     {
         if(!Valid(p.Sku,60)||!Valid(p.Name,200)||p.Description?.Length>1000||p.ProductType is <1 or >3)return "بيانات المنتج غير صالحة.";
         if(p.UnitId==Guid.Empty)return "الوحدة الأساسية مطلوبة.";
+        if(p.ProductType==1&&!p.TrackInventory)return "الصنف المخزني يجب أن يتتبع المخزون.";
+        if(p.ProductType is 2 or 3 && p.TrackInventory)return "الخدمات والأصناف غير المخزنية لا تتتبع المخزون.";
         return null;
     }
     private static void BindProduct(SqlCommand c,Guid companyId,ProductInput p){G(c,"@CompanyId",companyId);BindProductFields(c,p);}
