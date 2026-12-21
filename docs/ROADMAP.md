@@ -21,14 +21,15 @@
 - [x] Confirm SQL migration 001 and tenant-integrity smoke tests pass in CI (CI run #20 passed).
 
 ## Phase 2 — Products, categories, units, and barcodes
-- [ ] Category hierarchy and lifecycle (API and RTL UI committed; CI validation pending).
-- [ ] Units and decimal precision, including per-product conversion units (API/UI and migration 002 committed; CI validation pending).
-- [ ] Product catalog, SKU uniqueness, description, type, tracking flag, and active state (API/UI committed; CI validation pending).
-- [ ] Multiple barcodes with company-scoped uniqueness and one primary barcode per product (API/UI and filtered unique index committed; CI validation pending).
-- [ ] Product management screens and API validation (committed; CI validation pending).
-- [ ] Automated catalog tests (SQL Server/API smoke suite added; CI run #45 in progress after expanding CRUD tests).
+- [x] Category hierarchy and lifecycle (CRUD API, Arabic RTL UI, parent ownership, cycle guard, and in-use lifecycle guard).
+- [x] Units and decimal precision 0–4, including per-product conversion units and immutable base-unit rule.
+- [x] Product catalog with company-scoped SKU uniqueness, description, product type, inventory tracking, and soft deactivation.
+- [x] Multiple barcodes with company-scoped uniqueness and one primary barcode per product.
+- [x] Product management screens and API validation, including category/unit/product updates and alternate-unit conversion management.
+- [x] Automated catalog SQL Server/API smoke tests (CI run #45 passed).
 
 ## Phase 3 — Inventory and stock operations
+- [x] Draft inventory posting, weighted-average costing, transfer, and count-lock design documented in docs/INVENTORY-DESIGN.md.
 - [ ] Stock receipt and issue documents.
 - [ ] Warehouse-to-warehouse transfers with paired movements.
 - [ ] Stock counts, variances, and adjustment approval.
@@ -118,7 +119,7 @@
 - [x] Latest frontend proxy configuration passed TypeScript typecheck in run #13; its full build and backend job were still running at last check.
 - [x] SQL migration 001, tenant constraints, and company/branch/warehouse CRUD API smoke tests passed in CI run #20.
 - [x] Catalog migration 002, catalog API, and frontend catalog screens have been committed.
-- [ ] Catalog migration and API smoke suite passed initially in CI run #37; expanded update/alternate-unit tests are being rerun in CI run #45 after correcting JSON construction in the test harness.
+- [x] Catalog migration 002, catalog CRUD/API integration suite, company isolation, barcode uniqueness/primary rules, product/unit updates, and frontend build all passed in CI run #45.
 - [ ] No production deployment has been completed.
 
 **Security boundary:** Until phase 10 is completed and verified, the application is development/test only and must not be exposed as an unauthenticated production service.
