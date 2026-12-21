@@ -18,7 +18,16 @@ if [ "$ready" -ne 1 ]; then cat /tmp/aht-pos-inventory-api.log; exit 1; fi
 
 api=http://127.0.0.1:5082
 suffix="$(date +%s)-$RANDOM"
-post_json() { curl --silent --show-error --fail-with-body -H 'Content-Type: application/json' -d "$2" "$api$1"; }
+post_json() {
+  local status
+  status="$(curl --silent --show-error --output /tmp/aht-pos-inventory-response.json --write-out '%{http_code}' -H 'Content-Type: application/json' -d "$2" "$api$1")"
+  if [[ "$status" -lt 200 || "$status" -ge 300 ]]; then
+    cat /tmp/aht-pos-inventory-response.json >&2
+    cat /tmp/aht-pos-inventory-api.log >&2
+    return 1
+  fi
+  cat /tmp/aht-pos-inventory-response.json
+}
 status_json() { curl --silent --output /tmp/aht-pos-inventory-response.json --write-out '%{http_code}' --silent --show-error -H 'Content-Type: application/json' -d "$2" "$api$1"; }
 
 company="$(post_json /api/companies "$(jq -n --arg code "INV-$suffix" '{code:$code,name:"Inventory Company",currencyCode:"EGP",timeZoneId:"Egypt Standard Time"}')" | jq -r '.id')"
