@@ -52,7 +52,8 @@
 - [x] Purchase return draft/line and atomic stock-decrease posting APIs implemented.
 - [x] End-to-end purchasing API tests for tax inclusive/exclusive totals, weighted-average invoice receipts, partial/unallocated payments, overpayment rejection, return valuation/quantity limits, and supplier statement (CI run #109 passed).
 - [x] Revalidated active supplier/warehouse checks and serialized purchase return posting against invoice payment posting (CI run #113 passed).
-- [x] Arabic RTL purchasing workspace for suppliers, invoices, tax profiles, supplier payments, returns, and statements implemented; final frontend build pending CI run #118.
+- [x] Arabic RTL purchasing workspace for suppliers, invoices, tax profiles, supplier payments, returns, and statements; TypeScript and production build passed CI run #119.
+- [ ] Final full CI after correcting supplier payment/statement connection scope (CI run #120 pending).
 - [ ] Supplier master data.
 - [ ] Purchase invoices and line validation.
 - [ ] Supplier returns and credit adjustments.
