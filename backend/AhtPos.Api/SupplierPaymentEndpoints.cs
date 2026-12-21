@@ -23,7 +23,7 @@ public static class SupplierPaymentEndpoints
             WHERE p.CompanyId=@CompanyId AND (@SupplierId IS NULL OR p.SupplierId=@SupplierId)
             ORDER BY p.PaymentDate DESC,p.CreatedAtUtc DESC;
             """;
-        await using var cn=new SqlConnection(InventoryData.ConnectionString(config));await cn.OpenAsync(ct);await using var cmd=new SqlCommand(sql,cn);
+        await using var cmd=new SqlCommand(sql,cn);
         InventoryData.AddGuid(cmd,"@CompanyId",companyId);cmd.Parameters.Add("@SupplierId",SqlDbType.UniqueIdentifier).Value=(object?)supplierId??DBNull.Value;
         await using var rd=await cmd.ExecuteReaderAsync(ct);var rows=new List<object>();
         while(await rd.ReadAsync(ct))rows.Add(new{id=rd.GetGuid(0),supplierId=rd.GetGuid(1),supplierName=rd.GetString(2),purchaseInvoiceId=rd.IsDBNull(3)?(Guid?)null:rd.GetGuid(3),paymentMethodId=rd.GetGuid(4),paymentMethodCode=rd.GetString(5),paymentMethodName=rd.GetString(6),isCash=rd.GetBoolean(7),paymentDate=rd.GetDateTime(8),amount=rd.GetDecimal(9),reference=rd.IsDBNull(10)?null:rd.GetString(10),status=rd.GetByte(11),createdAtUtc=rd.GetDateTime(12),postedAtUtc=rd.IsDBNull(13)?(DateTime?)null:rd.GetDateTime(13)});
@@ -122,6 +122,12 @@ public static class SupplierPaymentEndpoints
 
     private static async Task<IResult> SupplierStatement(Guid companyId,Guid supplierId,DateOnly? from,DateOnly? to,IConfiguration config,CancellationToken ct)
     {
+        await using var cn=new SqlConnection(InventoryData.ConnectionString(config));await cn.OpenAsync(ct);
+        await using(var exists=new SqlCommand("SELECT 1 FROM pos.Suppliers WHERE CompanyId=@CompanyId AND SupplierId=@SupplierId;",cn))
+        {
+            InventoryData.AddGuid(exists,"@CompanyId",companyId);InventoryData.AddGuid(exists,"@SupplierId",supplierId);
+            if(await exists.ExecuteScalarAsync(ct) is null)return Results.NotFound();
+        }
         const string sql="""
             WITH Ledger AS(
                 SELECT BusinessDate TransactionDate,DocumentNo Reference,N'فاتورة مشتريات' Description,GrandTotal Debit,CONVERT(decimal(19,4),0) Credit,1 SortOrder
