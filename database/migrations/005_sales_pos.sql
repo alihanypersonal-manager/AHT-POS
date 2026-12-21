@@ -79,8 +79,6 @@ ALTER TABLE pos.Payments ALTER COLUMN IsCashSnapshot bit NOT NULL;
 ALTER TABLE pos.Payments ADD
     CONSTRAINT FK_Payments_Customer FOREIGN KEY (CompanyId,CustomerId)
         REFERENCES pos.Customers(CompanyId,CustomerId),
-    CONSTRAINT FK_Payments_SalesReturn FOREIGN KEY (CompanyId,SalesReturnId)
-        REFERENCES pos.SalesReturns(CompanyId,SalesReturnId),
     CONSTRAINT CK_Payments_Status CHECK (Status IN (0,1,2)),
     CONSTRAINT CK_Payments_Posted CHECK ((Status=1 AND PostedAtUtc IS NOT NULL) OR (Status<>1 AND PostedAtUtc IS NULL));
 
