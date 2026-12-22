@@ -13,6 +13,7 @@
 - [x] Add tenant-scoped composite keys, branch/warehouse ownership constraints, and uniqueness rules.
 - [x] Add PostgreSQL query and foreign-key indexes through Django migration `core.0004_query_indexes` (CI run #211).
 - [x] Add posting/immutability, weighted-average balance policy guard, payment allocation limits, return quantity limits, fiscal-period and journal balancing invariants.
+- [x] Add v4 database hardening migration for payment branch ownership, branch/warehouse consistency, product base-unit matching, immutable posted lines, quantity conversion reconciliation, recipe unit validity, and related SQL acceptance tests (pending CI verification on this branch).
 - [x] Apply complete PostgreSQL schema through Django migrations and pass database integrity verification in CI run #201.
 - [x] Expand integrity verification for return quantity limits, negative-stock policy, allocation caps, journal balancing, and posted-document immutability (CI run #205, 10 backend tests passed).
 - [x] Add typed unmanaged Django ORM mappings for all PostgreSQL business tables and verify every mapping resolves to a real table (CI run #205).
@@ -26,6 +27,7 @@
 - [ ] Identify and explicitly authorize retirement/deletion of any existing SQL Server database instance; no database host or destructive target has been identified.
 - [ ] Review benchmark execution plan/latency from successful CI and establish a representative production-scale acceptance threshold.
 - [ ] Complete production backup/restore, regression and release acceptance.
+- [ ] Implement and verify authenticated company/branch authorization and PostgreSQL RLS only after the runtime tenant-context contract is defined; do not expose business APIs before this gate.
 
 
 **Execution order:** The product is delivered in the 11 user-approved phases below. Authentication and permissions are intentionally phase 10.
