@@ -9,12 +9,13 @@
 - [x] Nginx + Gunicorn deployment scaffold added.
 - [x] CI changed to Django checks, PostgreSQL migrations/tests, and frontend build.
 - [x] Port company / branch / warehouse domain (Django models, PostgreSQL migration, DRF CRUD API, tenant-scope checks, soft deactivation; CI run #159 passed, including company deactivation cascade tests).
-- [ ] Port catalog domain.
-- [ ] Port inventory domain and concurrency-safe weighted-average costing.
-- [ ] Port purchasing domain.
-- [ ] Port sales, returns, receipts, refunds, and statements.
-- [ ] Port restaurant, accounting, reporting, and offline synchronization.
-- [ ] Rehearse data import, regression, backup/restore, and release acceptance.
+- [x] Define complete PostgreSQL physical schema for catalog, inventory, purchasing, sales, cash, accounting, restaurant, devices, audit and sync.
+- [x] Add tenant-scoped composite keys, branch/warehouse ownership constraints, and uniqueness rules.
+- [x] Add posting/immutability, weighted-average balance policy guard, payment allocation limits, return quantity limits, fiscal-period and journal balancing invariants.
+- [x] Apply PostgreSQL schema scripts and integrity verification in CI run #177.
+- [ ] Expand integrity verification on CI run #179 for return limits and stock policy.
+- [ ] Complete Django ORM mapping for all PostgreSQL tables and migration-state validation.
+- [ ] Rehearse legacy SQL Server data import, backup/restore, regression and release acceptance.
 
 
 **Execution order:** The product is delivered in the 11 user-approved phases below. Authentication and permissions are intentionally phase 10.
