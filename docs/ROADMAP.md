@@ -13,7 +13,7 @@
 - [x] Add tenant-scoped composite keys, branch/warehouse ownership constraints, and uniqueness rules.
 - [x] Add PostgreSQL query and foreign-key indexes through Django migration `core.0004_query_indexes` (CI run #211).
 - [x] Add posting/immutability, weighted-average balance policy guard, payment allocation limits, return quantity limits, fiscal-period and journal balancing invariants.
-- [ ] Verify v4 database hardening migration and expanded SQL acceptance tests in CI.
+- [ ] Verify v4 database hardening, company RLS migration, and expanded SQL acceptance tests in CI.
 - [x] Apply complete PostgreSQL schema through Django migrations and pass database integrity verification in CI run #201.
 - [x] Expand integrity verification for return quantity limits, negative-stock policy, allocation caps, journal balancing, and posted-document immutability (CI run #205, 10 backend tests passed).
 - [x] Add typed unmanaged Django ORM mappings for all PostgreSQL business tables and verify every mapping resolves to a real table (CI run #205).
@@ -27,7 +27,8 @@
 - [ ] Identify and explicitly authorize retirement/deletion of any existing SQL Server database instance; no database host or destructive target has been identified.
 - [ ] Review benchmark execution plan/latency from successful CI and establish a representative production-scale acceptance threshold.
 - [ ] Complete production backup/restore, regression and release acceptance.
-- [ ] Implement and verify authenticated company/branch authorization and PostgreSQL RLS only after the runtime tenant-context contract is defined; do not expose business APIs before this gate.
+- [ ] Implement authenticated company membership, branch-level authorization, role permissions, and integrate `core.tenant_context.company_scope()` into every business service/API; do not expose business APIs before this gate.
+- [ ] Implement MFA, recovery, session revocation, and production secrets management.
 
 
 **Execution order:** The product is delivered in the 11 user-approved phases below. Authentication and permissions are intentionally phase 10.
