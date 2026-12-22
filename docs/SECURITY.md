@@ -140,3 +140,12 @@ Do not enable HSTS or trust forwarded headers based on an unverified proxy setup
 The migration adds company/branch/warehouse foreign keys for payment and warehouse-bound documents, company-scoped sales device references, a deferred composite FK and deferred invariant for the product base-unit mapping, and BEFORE triggers that prevent inserts/updates/deletes/moves of lines belonging to posted documents (and submitted/approved stock counts). It also reconciles base quantities to quantity × conversion snapshot at four decimal places, validates non-negative monetary/tax snapshots, and validates recipe ingredient units against active product-specific units.
 
 These constraints are defense-in-depth, not a replacement for application authorization or RLS. They do not make the current migration branch production-ready. Existing populated databases must be backed up and audited for violations before applying migration 0005; the migration intentionally fails rather than silently accepting inconsistent historical rows. The migration is automatically applied only to a fresh database by Django migrations.
+
+
+## Company-level Row Level Security (migration 0006 / SQL 007)
+
+All `pos_*` business tables now have RLS enabled and forced, including for the table owner/application role. The policy `aht_company_isolation_v1` applies both row visibility and write checks against the transaction-local setting `aht.current_company_id`. If the setting is absent or empty, the policy denies access by returning no visible rows and rejecting writes.
+
+The Django helper `core.tenant_context.company_scope(company_id)` sets the setting with `set_config(..., true)` inside `transaction.atomic()` and restores the prior value on exit. It is a low-level scope helper only. It must be called with a company ID obtained from a successful authenticated membership/authorization check; never trust a company ID directly from a request body, URL, header, or client-controlled setting.
+
+**Remaining security gate:** user authentication, company membership, branch-level grants, role/permission checks, MFA/recovery, and integration of the trusted company-scope helper into every business service/API are not yet implemented. Business APIs remain unavailable during migration. RLS is defense-in-depth, not a substitute for application authorization. The app database role can set a custom GUC, so application code must never expose arbitrary SQL or a client-controlled way to choose this value.
