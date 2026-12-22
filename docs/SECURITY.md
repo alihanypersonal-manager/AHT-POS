@@ -12,7 +12,7 @@
 - Session cookies are HttpOnly and SameSite=Lax; CSRF cookies are HttpOnly and SameSite=Lax. Secure-cookie, HTTPS redirect, proxy HTTPS trust and HSTS are configurable for a TLS-terminated deployment.
 - The Docker configuration separates the PostgreSQL bootstrap administrator from the Django application login. The app role is explicitly created as NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION and NOBYPASSRLS.
 - The app database role is granted only CONNECT on the database and USAGE/CREATE on the application schema. It is not granted superuser or database/role administration.
-- The PostgreSQL service has no published host port. Only the frontend publishes its HTTP port.
+- The PostgreSQL service has no published host port. The frontend binds to `127.0.0.1` on the host by default, so a same-host TLS reverse proxy can reach it without exposing the app port to the LAN.
 
 ## Fresh installation
 
@@ -98,7 +98,7 @@ This example assumes the app role is named `aht_pos_app`. If a different role na
 
 ## TLS / internet exposure
 
-The bundled Nginx container listens on HTTP port 80 and the host publishes `AHT_HTTP_PORT` (default 8080). This is suitable only for local/LAN development behind a trusted network. Do not expose this port directly to the public internet.
+The bundled Nginx container listens on HTTP port 80 and the host publishes `127.0.0.1:AHT_HTTP_PORT` (default 127.0.0.1:8080). It is loopback-only by default. Place a TLS reverse proxy on the same host and proxy to this loopback address; do not change the bind address to a public interface without an intentional firewall and TLS design.
 
 For production, terminate TLS at a trusted reverse proxy/load balancer and:
 - route only HTTPS traffic to the application;
