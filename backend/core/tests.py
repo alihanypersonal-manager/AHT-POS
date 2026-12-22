@@ -118,3 +118,15 @@ class DomainModelRegistrationTests(TestCase):
         from .domain_models import ProductModifierGroup, StockBalance
         self.assertEqual(StockBalance._meta.pk.name, "id")
         self.assertEqual(ProductModifierGroup._meta.pk.name, "id")
+
+    def test_every_unmanaged_domain_model_maps_to_an_existing_postgresql_table(self):
+        from django.apps import apps
+        from django.db import connection
+        tables = set(connection.introspection.table_names())
+        models = [
+            model for model in apps.get_app_config("core").get_models()
+            if not model._meta.managed
+        ]
+        self.assertGreaterEqual(len(models), 50)
+        for model in models:
+            self.assertIn(model._meta.db_table, tables, model.__name__)
