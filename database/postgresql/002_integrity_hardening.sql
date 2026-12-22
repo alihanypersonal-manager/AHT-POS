@@ -48,12 +48,12 @@ BEGIN
 END $$;
 
 -- Enforce that each allocation belongs to the same customer/supplier as both payment and invoice.
-DO $
+DO $$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_pos_payment_company_customer_id') THEN
   ALTER TABLE pos_payments ADD CONSTRAINT uq_pos_payment_company_customer_id UNIQUE(company_id,customer_id,id);
  END IF;
-END $;
+END $$;
 ALTER TABLE pos_payment_allocations ADD COLUMN IF NOT EXISTS customer_id uuid;
 ALTER TABLE pos_payment_allocations ADD COLUMN IF NOT EXISTS is_reversed boolean NOT NULL DEFAULT false;
 UPDATE pos_payment_allocations a SET customer_id=p.customer_id
@@ -71,12 +71,12 @@ BEGIN
  END IF;
 END $$;
 
-DO $
+DO $$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_pos_supplier_payment_company_supplier_id') THEN
   ALTER TABLE pos_supplier_payments ADD CONSTRAINT uq_pos_supplier_payment_company_supplier_id UNIQUE(company_id,supplier_id,id);
  END IF;
-END $;
+END $$;
 ALTER TABLE pos_supplier_payment_allocations ADD COLUMN IF NOT EXISTS supplier_id uuid;
 ALTER TABLE pos_supplier_payment_allocations ADD COLUMN IF NOT EXISTS is_reversed boolean NOT NULL DEFAULT false;
 UPDATE pos_supplier_payment_allocations a SET supplier_id=p.supplier_id
