@@ -22,7 +22,8 @@ BEGIN
   'fk_core_warehouse_branch_tenant','fk_pos_stock_balance_warehouse_tenant',
   'fk_pos_sales_return_invoice_customer','fk_pos_payment_invoice_customer_tenant',
   'ex_pos_fiscal_period_no_overlap','fk_pos_stock_count_warehouse_tenant',
-  'fk_pos_cash_transaction_shift_branch','fk_pos_restaurant_order_table_branch'
+  'fk_pos_cash_transaction_shift_branch','fk_pos_restaurant_order_table_branch',
+  'ck_pos_sales_invoice_status_posted','ck_pos_payment_status_posted','ex_pos_fiscal_period_no_overlap'
  )) <> 8 THEN RAISE EXCEPTION 'Required tenant or fiscal constraints are missing'; END IF;
 END $$;
 
@@ -35,7 +36,7 @@ DECLARE
  cust uuid:=gen_random_uuid(); pm uuid:=gen_random_uuid(); inv1 uuid:=gen_random_uuid(); inv2 uuid:=gen_random_uuid();
  pay uuid:=gen_random_uuid(); acc1 uuid:=gen_random_uuid(); acc2 uuid:=gen_random_uuid(); period_id uuid:=gen_random_uuid();
  je uuid:=gen_random_uuid(); bad_je uuid:=gen_random_uuid(); blocked boolean;
- movement uuid:=gen_random_uuid();
+ movement uuid:=gen_random_uuid(); sale_line uuid:=gen_random_uuid(); ret1 uuid:=gen_random_uuid(); ret2 uuid:=gen_random_uuid();
 BEGIN
  INSERT INTO core_company(id,code,name,currency_code,time_zone_id,is_active,created_at_utc)
  VALUES(ca,'CI-'||left(ca::text,8),'CI Company A','EGP','Africa/Cairo',true,now()),
@@ -79,6 +80,47 @@ BEGIN
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Over-allocation of customer payment was accepted'; END IF;
 
+ INSERT INTO pos_sales_invoice_lines(id,company_id,invoice_id,line_number,product_id,unit_id,quantity,conversion_snapshot,
+  base_quantity,unit_price,discount_amount,tax_rate_snapshot,tax_inclusive_snapshot,tax_amount,line_net,line_total,
+  cogs_unit_cost_snapshot,cogs_amount,description_snapshot)
+ VALUES(sale_line,ca,inv1,1,p,u,2,1,2,50,0,0,false,0,100,100,5,10,'CI Product');
+ UPDATE pos_sales_invoices SET status=1,posted_at=now() WHERE company_id=ca AND id=inv1;
+
+ INSERT INTO pos_sales_returns(id,company_id,branch_id,warehouse_id,sales_invoice_id,customer_id,document_no,business_date,
+  status,subtotal,discount_total,tax_total,grand_total,idempotency_key)
+ VALUES(ret1,ca,ba,wa,inv1,cust,'CI-RET-1',current_date,0,50,0,0,50,'CI-RET-1');
+ INSERT INTO pos_sales_return_lines(id,company_id,sales_return_id,sales_invoice_line_id,product_id,unit_id,quantity,
+  conversion_snapshot,base_quantity,unit_price_snapshot,discount_amount,tax_rate_snapshot,tax_inclusive_snapshot,
+  tax_amount,line_net,line_total,cogs_unit_cost_snapshot,cogs_amount,description_snapshot)
+ VALUES(gen_random_uuid(),ca,ret1,sale_line,p,u,1,1,1,50,0,0,false,0,50,50,5,5,'CI Product');
+ UPDATE pos_sales_returns SET status=1,posted_at=now() WHERE company_id=ca AND id=ret1;
+ SET CONSTRAINTS ALL IMMEDIATE;
+ SET CONSTRAINTS ALL DEFERRED;
+
+ INSERT INTO pos_sales_returns(id,company_id,branch_id,warehouse_id,sales_invoice_id,customer_id,document_no,business_date,
+  status,subtotal,discount_total,tax_total,grand_total,idempotency_key)
+ VALUES(ret2,ca,ba,wa,inv1,cust,'CI-RET-2',current_date,0,100,0,0,100,'CI-RET-2');
+ INSERT INTO pos_sales_return_lines(id,company_id,sales_return_id,sales_invoice_line_id,product_id,unit_id,quantity,
+  conversion_snapshot,base_quantity,unit_price_snapshot,discount_amount,tax_rate_snapshot,tax_inclusive_snapshot,
+  tax_amount,line_net,line_total,cogs_unit_cost_snapshot,cogs_amount,description_snapshot)
+ VALUES(gen_random_uuid(),ca,ret2,sale_line,p,u,2,1,2,50,0,0,false,0,100,100,5,10,'CI Product');
+ blocked:=false;
+ BEGIN
+  UPDATE pos_sales_returns SET status=1,posted_at=now() WHERE company_id=ca AND id=ret2;
+  SET CONSTRAINTS ALL IMMEDIATE;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Sales returns above original sold quantity were accepted'; END IF;
+ SET CONSTRAINTS ALL DEFERRED;
+
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_stock_balances(company_id,warehouse_id,product_id,quantity_on_hand,average_unit_cost)
+  VALUES(ca,wa,p,-1,5);
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Negative stock was accepted while company policy disallows it'; END IF;
+
  INSERT INTO pos_accounts(id,company_id,code,name,account_type,is_posting,is_active)
  VALUES(acc1,ca,'1000','Cash',1,true,true),(acc2,ca,'4000','Sales',4,true,true);
  INSERT INTO pos_fiscal_periods(id,company_id,code,starts_on,ends_on,status)
@@ -113,7 +155,6 @@ BEGIN
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Stock movement history was mutable'; END IF;
 
- UPDATE pos_sales_invoices SET status=1,posted_at=now() WHERE company_id=ca AND id=inv1;
  blocked:=false;
  BEGIN
   UPDATE pos_sales_invoices SET notes='tampered' WHERE id=inv1;
