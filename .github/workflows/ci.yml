@@ -104,11 +104,11 @@ jobs:
             pg_restore --no-owner --no-privileges -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check /backup/aht_pos_ci.dump
             restored_tables=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema=current_schema() AND left(table_name,4)=chr(112)||chr(111)||chr(115)||chr(95)")
             test "$restored_tables" -ge 50
-            restored_fixture=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM pos_products WHERE name='''Backup Restore Product'''")
+            restored_fixture=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM pos_products WHERE name=chr(66)||chr(97)||chr(99)||chr(107)||chr(117)||chr(112)||chr(32)||chr(82)||chr(101)||chr(115)||chr(116)||chr(111)||chr(114)||chr(101)||chr(32)||chr(80)||chr(114)||chr(111)||chr(100)||chr(117)||chr(99)||chr(116)")
             test "$restored_fixture" -eq 1
-            restored_org=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM core_company WHERE name='''Backup Restore Fixture'''")
+            restored_org=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM core_company WHERE name=chr(66)||chr(97)||chr(99)||chr(107)||chr(117)||chr(112)||chr(32)||chr(82)||chr(101)||chr(115)||chr(116)||chr(111)||chr(114)||chr(101)||chr(32)||chr(70)||chr(105)||chr(120)||chr(116)||chr(117)||chr(114)||chr(101)")
             test "$restored_org" -eq 1
-            restored_movements=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM pos_stock_movements WHERE idempotency_key LIKE '''PERF-FIXTURE-%'''")
+            restored_movements=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM pos_stock_movements WHERE left(idempotency_key,13)=chr(80)||chr(69)||chr(82)||chr(70)||chr(45)||chr(70)||chr(73)||chr(88)||chr(84)||chr(85)||chr(82)||chr(69)||chr(45)")
             test "$restored_movements" -eq 100000
             dropdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
           '
