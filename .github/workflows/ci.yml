@@ -79,6 +79,10 @@ jobs:
         env:
           PGPASSWORD: aht_pos_ci_password
         run: psql -h 127.0.0.1 -U aht_pos -d aht_pos -v ON_ERROR_STOP=1 -f database/postgresql/001_business_schema.sql
+      - name: Apply PostgreSQL integrity hardening
+        env:
+          PGPASSWORD: aht_pos_ci_password
+        run: psql -h 127.0.0.1 -U aht_pos -d aht_pos -v ON_ERROR_STOP=1 -f database/postgresql/002_integrity_hardening.sql
       - name: Verify POS PostgreSQL business schema
         env:
           PGPASSWORD: aht_pos_ci_password
