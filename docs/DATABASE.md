@@ -1,38 +1,117 @@
-# AHT POS — PostgreSQL Data Model and Migration Notes
+# AHT POS — PostgreSQL Database Specification
 
-**Status:** Domain map only. The Django/PostgreSQL runtime is present, but the business schema has not yet been ported.
+**Target database:** PostgreSQL 16  
+**Backend target:** Django 5 + Django REST Framework  
+**Status:** Physical business schema v1 is implemented in PostgreSQL scripts and passes CI. Django ORM mapping, production data conversion, backup/restore rehearsal, and performance acceptance remain separate gates.
 
-## Domain map to implement
-- Organization: Companies, Branches, Warehouses.
-- Catalog: Products, Categories, Units, ProductUnits, Barcodes, TaxProfiles, PriceLists.
-- Inventory: StockMovements, StockBalances, StockTransfers, StockCounts, CostLayers.
-- Purchasing: Suppliers, PurchaseInvoices, PurchaseInvoiceLines, PurchaseReturns, SupplierPayments.
-- Sales: Customers, SalesInvoices, SalesInvoiceLines, SalesReturns, Payments, PaymentAllocations, CustomerCollections.
-- Cash management: CashRegisters, CashShifts, CashTransactions, PaymentMethods.
-- Accounting: Accounts, FiscalPeriods, JournalEntries, JournalEntryLines, PostingRules.
-- Restaurant: DiningTables, RestaurantOrders, RestaurantOrderLines, Recipes, KitchenTickets.
-- Synchronization: SyncOperations, SyncConflicts, IdempotencyRecords, AuditLogs.
+## Migration order
 
-## Modeling rules
-1. Every tenant-owned row carries a company relationship; branch/warehouse ownership is explicit where applicable.
-2. Use database-enforced unique constraints and foreign keys, including company-scoped uniqueness.
-3. Use `DecimalField` for quantities, prices, costs, tax, and totals; never binary floating point for money.
-4. Use timezone-aware timestamps and the `Africa/Cairo` business timezone.
-5. Posted documents are immutable; corrections use reversal or adjustment documents.
-6. Stock movements are retained as ledger events; balances are not the only inventory history.
-7. Use `transaction.atomic()` and `select_for_update()` for concurrent stock and financial posting.
-8. Keep source-document references on inventory movements and journal entries.
-9. Implement idempotency before enabling retryable/offline posting.
+1. Django organization migration: `backend/core/migrations/0001_initial.py` creates companies, branches, and warehouses.
+2. `database/postgresql/001_business_schema.sql` creates the POS business domains and tenant-aware keys.
+3. `database/postgresql/002_integrity_hardening.sql` adds composite tenant constraints and safe payment allocation.
+4. `database/postgresql/003_document_invariants.sql` adds posting, immutability, fiscal, stock, and return invariants.
+5. `database/postgresql/verify_schema.sql` validates the complete schema and executes transactional integrity tests.
 
-## Legacy schema boundary
-The existing `database/migrations/*.sql` files are SQL Server/T-SQL scripts. They must not be executed against PostgreSQL. They remain reference material until equivalent Django ORM migrations have been created and tested.
+All scripts are PostgreSQL-native. Do not execute the legacy `database/migrations/*.sql` T-SQL files on PostgreSQL. They are behavioral reference material only.
 
-## Data conversion
-A future SQL Server-to-PostgreSQL importer must:
-- take a verified source backup;
-- preserve primary keys and document references where practical;
-- import in dependency order;
-- report source/target row counts and financial/inventory control totals;
-- validate company/branch/product relationships and orphan records;
-- compare per-company stock quantities and valuation, sales/purchase totals, receivables/payables, and journal debit/credit totals;
-- support dry-run and a documented rollback path.
+## Domain inventory
+
+### Organization and configuration
+- Django core: Company, Branch, Warehouse.
+- `pos_company_settings`: negative-stock policy, tax rounding, tax calculation mode, credit-sale policy.
+- `pos_tax_profiles`: percentage, inclusive/exclusive mode, active lifecycle.
+- `pos_devices`, `pos_audit_logs`: terminal identity and audit events.
+
+### Catalog and pricing
+- `pos_categories`: company-scoped hierarchy.
+- `pos_units`: precision 0–4.
+- `pos_products`: SKU, category, base unit, tax profile, type, inventory tracking.
+- `pos_product_units`: product-specific unit conversion snapshots; exactly one base unit per product is enforced at commit.
+- `pos_product_barcodes`: tenant-unique barcodes and one primary barcode per product.
+- `pos_product_prices`, `pos_price_lists`, `pos_price_list_items`: standard and customer/branch price-list foundation.
+
+### Inventory
+- `pos_stock_balances`: current quantity and weighted-average cost by company/warehouse/product.
+- `pos_stock_movements`: append-only inventory ledger with idempotency.
+- `pos_stock_documents`, `pos_stock_document_lines`: receipts and issues.
+- `pos_stock_transfers`, `pos_stock_transfer_lines`: warehouse transfers.
+- `pos_stock_counts`, `pos_stock_count_lines`: count snapshots, submission, approval and variances.
+
+### Purchasing and suppliers
+- `pos_suppliers`: company-scoped supplier master.
+- `pos_purchase_invoices`, `pos_purchase_invoice_lines`: supplier invoices, unit/tax/cost snapshots.
+- `pos_supplier_payments`, `pos_supplier_payment_allocations`: partial and multi-invoice payments.
+- `pos_purchase_returns`, `pos_purchase_return_lines`: returns and source invoice references.
+
+### Sales, customers and collections
+- `pos_customers`: contact, tax and credit data.
+- `pos_sales_invoices`, `pos_sales_invoice_lines`: invoices, line-level tax and COGS snapshots.
+- `pos_sales_returns`, `pos_sales_return_lines`: source invoice-line references and return valuation snapshots.
+- `pos_payment_methods`, `pos_payments`, `pos_payment_allocations`: cash/card/other methods, receipts/refunds, split allocation and unallocated amounts.
+
+### Cash and accounting
+- `pos_cash_registers`, `pos_cash_shifts`, `pos_cash_transactions`: register sessions and cash movement tracking.
+- `pos_accounts`: company chart of accounts.
+- `pos_fiscal_periods`: date-bounded periods with a no-overlap exclusion constraint.
+- `pos_journal_entries`, `pos_journal_entry_lines`: journal header and debit/credit lines.
+- `pos_posting_rules`: event-to-account mapping.
+
+### Restaurants and cafés
+- `pos_restaurant_areas`, `pos_restaurant_tables`: branch areas and seating.
+- `pos_restaurant_orders`, `pos_restaurant_order_lines`: dine-in, takeaway, delivery order foundation.
+- `pos_modifier_groups`, `pos_modifier_options`, `pos_product_modifier_groups`, `pos_restaurant_order_line_modifiers`: configurable extras and price snapshots.
+- `pos_recipes`, `pos_recipe_lines`: recipe and ingredient consumption foundation.
+- `pos_kitchen_tickets`: kitchen station workflow.
+
+### Offline and synchronization
+- `pos_sync_operations`: device-scoped idempotency, JSON payload and processing result.
+- `pos_sync_conflicts`: conflict resolution state.
+- `pos_devices`: company/branch device registry.
+
+## Database invariants enforced
+
+1. Company ownership is part of unique keys and composite foreign keys for cross-domain relationships.
+2. Branch/warehouse references must belong to the same company; warehouse-bound documents must match both company and branch.
+3. Money, costs, tax and quantities use PostgreSQL `numeric`, not floating point.
+4. A product must have exactly one base product-unit mapping at transaction commit.
+5. Product barcode is unique per company; only one primary barcode per product.
+6. A payment allocation cannot exceed its payment; allocations must reference the same customer/supplier and are immutable except for a one-way reversal marker.
+7. Journal entries cannot be posted unless debit equals credit and the total is greater than zero.
+8. Journal entries cannot be posted into closed periods or outside their selected fiscal period.
+9. Fiscal periods cannot overlap within a company.
+10. Posted financial/stock documents and their lines are immutable; corrections use return, reversal or adjustment documents.
+11. Stock movements are append-only.
+12. Negative stock is rejected unless the company explicitly enables it.
+13. Sales/purchase returns cannot exceed the original invoice-line quantity when posted.
+14. Two open shifts cannot use the same cash register simultaneously; a table cannot have multiple active dine-in orders.
+15. Idempotency keys prevent duplicate receipts, invoices, stock documents and synchronization operations in their defined company/device scope.
+
+## Numeric and date conventions
+
+| Data | PostgreSQL type |
+|---|---|
+| Money, tax, cost, balances | `numeric(19,4)` |
+| Quantity | `numeric(19,4)` |
+| Unit conversion | `numeric(19,6)` |
+| Tax percentage | `numeric(9,4)` |
+| Exchange rate | `numeric(19,6)` |
+| Entity IDs | `uuid` |
+| Stored timestamps | `timestamptz` |
+| Business dates | `date` |
+| Flexible sync/audit payload | `jsonb` |
+
+Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone and business-date interpretation.
+
+## Explicitly deferred from the database-first gate
+
+- Django ORM models for every table and generated/verified Django migration state.
+- Authentication users, roles, permissions and branch access: phase 10 as approved. Audit actor fields are nullable until then.
+- Data import from the legacy SQL Server database.
+- Backup/restore, point-in-time recovery and production performance tests.
+- Stored posting services for stock/cost/accounting; database constraints protect invariants, while Django services will perform atomic workflows with `transaction.atomic()` and row locks.
+
+## Verification
+
+CI runs a real PostgreSQL 16 service and applies all three schema scripts, then runs `verify_schema.sql`. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
+
+Do not call the database production-ready until ORM mapping, full application integration, data conversion rehearsal, backup/restore, and release acceptance are complete.
