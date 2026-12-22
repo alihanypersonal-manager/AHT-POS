@@ -8,7 +8,7 @@
 - [x] PostgreSQL 16 configuration and Docker Compose service added.
 - [x] Nginx + Gunicorn deployment scaffold added.
 - [x] CI changed to Django checks, PostgreSQL migrations/tests, and frontend build.
-- [ ] Port company / branch / warehouse domain.
+- [x] Port company / branch / warehouse domain (Django models, PostgreSQL migration, DRF CRUD API, tenant-scope checks, soft deactivation; CI run #158 passed before the additional cascade test).
 - [ ] Port catalog domain.
 - [ ] Port inventory domain and concurrency-safe weighted-average costing.
 - [ ] Port purchasing domain.
