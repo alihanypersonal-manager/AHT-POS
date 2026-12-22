@@ -1,5 +1,5 @@
 -- CI schema acceptance checks for AHT POS PostgreSQL.
-DO $$$
+DO $$
 DECLARE missing text[]; pos_table_count integer; rls_table_count integer; rls_policy_count integer;
 BEGIN
  SELECT array_agg(t) INTO missing
@@ -66,7 +66,7 @@ END $$;
 
 -- Transactional smoke tests for tenant isolation, base units, allocations, journals and immutability.
 BEGIN;
-DO $$$
+DO $$
 DECLARE
  ca uuid:=gen_random_uuid(); cb uuid:=gen_random_uuid(); ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid(); bad_branch uuid:=gen_random_uuid();
  wa uuid:=gen_random_uuid(); wb uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); p uuid:=gen_random_uuid();
