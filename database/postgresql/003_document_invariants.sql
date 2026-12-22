@@ -148,7 +148,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_pos_one_open_cash_shift
 CREATE UNIQUE INDEX IF NOT EXISTS ux_pos_one_active_order_per_table
  ON pos_restaurant_orders(company_id,table_id) WHERE table_id IS NOT NULL AND status IN(0,1,2);
 
-DO $
+DO $$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_pos_recipe_ingredient_unit') THEN
   ALTER TABLE pos_recipe_lines ADD CONSTRAINT uq_pos_recipe_ingredient_unit UNIQUE(company_id,recipe_id,ingredient_product_id,unit_id);
@@ -159,4 +159,4 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_pos_modifier_selection_range') THEN
   ALTER TABLE pos_modifier_groups ADD CONSTRAINT ck_pos_modifier_selection_range CHECK(max_select>=min_select AND min_select>=0);
  END IF;
-END $;
+END $$;
