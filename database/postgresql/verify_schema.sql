@@ -1,5 +1,5 @@
 -- CI schema acceptance checks for AHT POS PostgreSQL.
-DO $$
+DO $$$
 DECLARE missing text[]; pos_table_count integer; rls_table_count integer; rls_policy_count integer;
 BEGIN
  SELECT array_agg(t) INTO missing
@@ -66,7 +66,7 @@ END $$;
 
 -- Transactional smoke tests for tenant isolation, base units, allocations, journals and immutability.
 BEGIN;
-DO $$
+DO $$$
 DECLARE
  ca uuid:=gen_random_uuid(); cb uuid:=gen_random_uuid(); ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid(); bad_branch uuid:=gen_random_uuid();
  wa uuid:=gen_random_uuid(); wb uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); p uuid:=gen_random_uuid();
@@ -287,11 +287,11 @@ BEGIN
  EXCEPTION WHEN raise_exception THEN blocked:=true;
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Posted sales invoice mutation was accepted'; END IF;
-END $;
+END $$;
 
 -- Verify RLS using the restricted application role (including FORCE for table owners).
 SET LOCAL ROLE aht_pos_app;
-DO $
+DO $$
 DECLARE company_a uuid; company_b uuid; visible_count integer; blocked boolean;
 BEGIN
  SELECT id INTO company_a FROM core_company WHERE name='CI Company A';
@@ -314,6 +314,6 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN blocked:=true;
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'RLS allowed a cross-company POS insert'; END IF;
-END $;
+END $$;
 RESET ROLE;
 ROLLBACK;
