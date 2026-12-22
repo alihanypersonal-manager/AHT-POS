@@ -12,9 +12,9 @@
 - [x] Define complete PostgreSQL physical schema for catalog, inventory, purchasing, sales, cash, accounting, restaurant, devices, audit and sync.
 - [x] Add tenant-scoped composite keys, branch/warehouse ownership constraints, and uniqueness rules.
 - [x] Add posting/immutability, weighted-average balance policy guard, payment allocation limits, return quantity limits, fiscal-period and journal balancing invariants.
-- [x] Apply PostgreSQL schema scripts and integrity verification in CI run #177.
-- [ ] Expand integrity verification on CI run #179 for return limits and stock policy.
-- [ ] Complete Django ORM mapping for all PostgreSQL tables and migration-state validation.
+- [x] Apply complete PostgreSQL schema through Django migrations and pass database integrity verification in CI run #201.
+- [x] Expand integrity verification for return quantity limits, negative-stock policy, allocation caps, journal balancing, and posted-document immutability (CI run #201).
+- [x] Add typed unmanaged Django ORM mappings for the PostgreSQL business tables and test model registration.
 - [ ] Rehearse legacy SQL Server data import, backup/restore, regression and release acceptance.
 
 
