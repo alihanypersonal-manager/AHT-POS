@@ -23,7 +23,7 @@ AHT POS is a hybrid point-of-sale and business-management platform for retail bu
 This stack matches the AHT ERP baseline. The products remain separate applications with independent databases and APIs.
 
 ## Migration status
-The branch `migration/django-postgresql` contains the Django/PostgreSQL runtime foundation, Docker Compose deployment, Nginx routing, and PostgreSQL-backed CI checks. The companies/branches/warehouses domain has been ported and passes PostgreSQL-backed API tests in CI run #159. Catalog, inventory, purchasing, and sales domains are still being ported. The previous ASP.NET Core and SQL Server implementation remains in the repository as a migration reference and is not yet functionally replaced.
+The branch `migration/django-postgresql` contains the Django/PostgreSQL runtime foundation, Docker Compose deployment, Nginx routing, and PostgreSQL-backed CI checks. The PostgreSQL physical schema now covers organization configuration, catalog, inventory, purchasing, sales, cash, accounting, restaurant, audit, and offline synchronization. It is applied in CI as three PostgreSQL-native scripts and checked by a dedicated integrity suite. Django ORM mapping and application-level domain ports remain a separate next gate. The previous ASP.NET Core and SQL Server implementation remains in the repository as a migration reference and is not yet functionally replaced.
 
 Do not deploy this branch with production or customer data until all business modules, data conversion, regression tests, and backup/restore acceptance are complete.
 
