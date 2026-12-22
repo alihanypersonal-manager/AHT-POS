@@ -19,7 +19,11 @@
 - [x] Inspect legacy SQL Server T-SQL migration sources and document the verified table-level PostgreSQL target map and type-conversion/ETL rules (`docs/SQLSERVER-POSTGRESQL-MAPPING.md`).
 - [x] Add deterministic populated PostgreSQL backup/restore fixture and CI assertions for restored company/product records.
 - [x] Add synthetic 100,000-row stock-ledger performance workload and product/date index; CI runs `EXPLAIN (ANALYZE, BUFFERS)` and verifies all generated rows survive backup/restore.
-- [ ] Execute SQL Server import rehearsal against the actual source catalog and approved data export; no real source database/dump is currently available.
+- [x] Declare PostgreSQL 16 as the only runtime database engine on the migration branch; Django settings use PostgreSQL only.
+- [x] Add a fresh-database verifier and CI gate proving schema migrations insert no business/master data.
+- [x] Document empty PostgreSQL provisioning and safe reset boundaries in `docs/FRESH-POSTGRESQL-SETUP.md`.
+- [ ] Confirm whether legacy SQL Server T-SQL reference files should be deleted from Git; they are not used by the PostgreSQL runtime.
+- [ ] Identify and explicitly authorize retirement/deletion of any existing SQL Server database instance; no database host or destructive target has been identified.
 - [ ] Review benchmark execution plan/latency from successful CI and establish a representative production-scale acceptance threshold.
 - [ ] Complete production backup/restore, regression and release acceptance.
 
