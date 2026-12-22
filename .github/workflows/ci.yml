@@ -7,6 +7,8 @@ on:
       - "backend/**"
       - "frontend/**"
       - "deployment/**"
+      - "database/postgresql/**"
+      - "docs/**"
       - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
@@ -73,6 +75,14 @@ jobs:
           POSTGRES_PASSWORD: aht_pos_ci_password
           POSTGRES_HOST: 127.0.0.1
         run: python manage.py migrate --noinput
+      - name: Apply complete POS PostgreSQL business schema
+        env:
+          PGPASSWORD: aht_pos_ci_password
+        run: psql -h 127.0.0.1 -U aht_pos -d aht_pos -v ON_ERROR_STOP=1 -f database/postgresql/001_business_schema.sql
+      - name: Verify POS PostgreSQL business schema
+        env:
+          PGPASSWORD: aht_pos_ci_password
+        run: psql -h 127.0.0.1 -U aht_pos -d aht_pos -v ON_ERROR_STOP=1 -f database/postgresql/verify_schema.sql
       - name: Run Django tests
         working-directory: backend
         env:
