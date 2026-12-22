@@ -48,3 +48,7 @@ class Warehouse(models.Model):
         from django.core.exceptions import ValidationError
         if self.branch_id and self.company_id and self.branch.company_id != self.company_id:
             raise ValidationError({"branch": "The branch must belong to the selected company."})
+
+
+# Register typed mappings for the PostgreSQL POS business tables.
+from . import domain_models  # noqa: F401
