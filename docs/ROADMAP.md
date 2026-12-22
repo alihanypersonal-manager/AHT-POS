@@ -1,5 +1,22 @@
 # AHT POS — Delivery Roadmap
 
+> **Migration branch notice:** The completion marks below describe the previous ASP.NET Core / SQL Server implementation. They are historical reference only. On `migration/django-postgresql`, no business phase is considered migrated until its Django models, PostgreSQL migrations, DRF APIs, automated tests, and frontend integration are ported and verified. See [MIGRATION-PLAN.md](MIGRATION-PLAN.md).
+
+## Migration execution gate
+- [x] Dedicated migration branch created; main remains unchanged.
+- [x] Django / DRF project scaffold added.
+- [x] PostgreSQL 16 configuration and Docker Compose service added.
+- [x] Nginx + Gunicorn deployment scaffold added.
+- [x] CI changed to Django checks, PostgreSQL migrations/tests, and frontend build.
+- [ ] Port company / branch / warehouse domain.
+- [ ] Port catalog domain.
+- [ ] Port inventory domain and concurrency-safe weighted-average costing.
+- [ ] Port purchasing domain.
+- [ ] Port sales, returns, receipts, refunds, and statements.
+- [ ] Port restaurant, accounting, reporting, and offline synchronization.
+- [ ] Rehearse data import, regression, backup/restore, and release acceptance.
+
+
 **Execution order:** The product is delivered in the 11 user-approved phases below. Authentication and permissions are intentionally phase 10.
 **Progress rule:** A task is complete only when its output exists and has been verified. Documentation does not count as implemented application functionality.
 
