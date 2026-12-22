@@ -12,6 +12,7 @@
 - Session cookies are HttpOnly and SameSite=Lax; CSRF cookies are HttpOnly and SameSite=Lax. Secure-cookie, HTTPS redirect, proxy HTTPS trust and HSTS are configurable for a TLS-terminated deployment.
 - The Docker configuration separates the PostgreSQL bootstrap administrator from the Django application login. The app role is explicitly created as NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION and NOBYPASSRLS.
 - The app database role is granted only CONNECT on the database and USAGE/CREATE on the application schema. It is not granted superuser or database/role administration.
+- Required PostgreSQL extensions (`pgcrypto`, `btree_gist`) are installed by the bootstrap administrator before Django migrations; the app login is not a superuser and cannot install privileged extensions.
 - The PostgreSQL service has no published host port. The frontend binds to `127.0.0.1` on the host by default, so a same-host TLS reverse proxy can reach it without exposing the app port to the LAN.
 
 ## Fresh installation
@@ -28,7 +29,7 @@ The init script in `docker-entrypoint-initdb.d` runs only when PostgreSQL initia
 
 1. Take a verified database backup and keep it outside the Docker volume.
 2. Start only the existing database service.
-3. Execute the mounted role-creation script using the current bootstrap administrator:
+3. Execute the mounted role-creation script using the current bootstrap administrator. This creates the restricted login, tightens default database/schema access, and ensures required extensions are installed:
    `docker compose -f deployment/docker-compose.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01-create-app-role.sql'`
 4. Existing tables and sequences may still be owned by the old bootstrap role. Before switching Django to the restricted login, review ownership with the queries below. If Django must run future schema migrations, transfer ownership of application objects to the app role during a maintenance window after a verified backup. Do not blindly transfer extension/system objects.
 5. Verify the role attributes and ownership. Then restart/rebuild the backend and verify health, migrations and application tests.
