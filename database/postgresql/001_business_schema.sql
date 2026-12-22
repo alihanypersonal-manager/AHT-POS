@@ -704,12 +704,24 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION pos_reject_posted_line_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE parent_status smallint; parent_id uuid; parent_company uuid;
+DECLARE parent_status smallint; parent_id uuid; parent_company uuid; parent_column text;
 BEGIN
- parent_company:=COALESCE(OLD.company_id,NEW.company_id);
- parent_id:=COALESCE(OLD.stock_document_id,NEW.stock_document_id,OLD.transfer_id,NEW.transfer_id,
-  OLD.invoice_id,NEW.invoice_id,OLD.purchase_return_id,NEW.purchase_return_id,
-  OLD.sales_return_id,NEW.sales_return_id,OLD.journal_entry_id,NEW.journal_entry_id);
+ parent_company:=CASE WHEN TG_OP='DELETE' THEN OLD.company_id ELSE NEW.company_id END;
+ parent_column:=CASE TG_TABLE_NAME
+  WHEN 'pos_stock_document_lines' THEN 'stock_document_id'
+  WHEN 'pos_stock_transfer_lines' THEN 'transfer_id'
+  WHEN 'pos_purchase_invoice_lines' THEN 'invoice_id'
+  WHEN 'pos_purchase_return_lines' THEN 'purchase_return_id'
+  WHEN 'pos_sales_invoice_lines' THEN 'invoice_id'
+  WHEN 'pos_sales_return_lines' THEN 'sales_return_id'
+  WHEN 'pos_journal_entry_lines' THEN 'journal_entry_id'
+  ELSE NULL END;
+ IF parent_column IS NULL THEN RAISE EXCEPTION 'Unsupported posted-line table %',TG_TABLE_NAME; END IF;
+ IF TG_OP='DELETE' THEN
+  EXECUTE format('SELECT %I FROM (SELECT ($1).*) AS old_row',parent_column) INTO parent_id USING OLD;
+ ELSE
+  EXECUTE format('SELECT %I FROM (SELECT ($1).*) AS new_row',parent_column) INTO parent_id USING NEW;
+ END IF;
  IF TG_TABLE_NAME='pos_stock_document_lines' THEN
   SELECT status INTO parent_status FROM pos_stock_documents WHERE company_id=parent_company AND id=parent_id;
  ELSIF TG_TABLE_NAME='pos_stock_transfer_lines' THEN
@@ -729,16 +741,6 @@ BEGIN
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
 END $$;
-DO $$
-DECLARE t text;
-BEGIN
- FOREACH t IN ARRAY ARRAY['pos_stock_document_lines','pos_stock_transfer_lines','pos_purchase_invoice_lines',
-  'pos_purchase_return_lines','pos_sales_invoice_lines','pos_sales_return_lines','pos_journal_entry_lines'] LOOP
-  EXECUTE format('DROP TRIGGER IF EXISTS trg_immutable_lines_%I ON %I',t,t);
-  EXECUTE format('CREATE TRIGGER trg_immutable_lines_%I BEFORE INSERT OR UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION pos_reject_posted_line_mutation()',t,t);
- END LOOP;
-END $$;
-
 CREATE OR REPLACE FUNCTION pos_reject_stock_movement_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN RAISE EXCEPTION 'Stock movements are append-only'; END $$;
 DROP TRIGGER IF EXISTS trg_pos_stock_movement_append_only ON pos_stock_movements;
