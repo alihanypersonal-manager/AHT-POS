@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS pos_purchase_invoice_lines (
  unit_cost numeric(19,4) NOT NULL CHECK(unit_cost>=0), discount_amount numeric(19,4) NOT NULL DEFAULT 0 CHECK(discount_amount>=0),
  tax_profile_id uuid, tax_rate_snapshot numeric(9,4) NOT NULL DEFAULT 0, tax_inclusive_snapshot boolean NOT NULL DEFAULT false,
  tax_amount numeric(19,4) NOT NULL DEFAULT 0, line_net numeric(19,4) NOT NULL, line_total numeric(19,4) NOT NULL,
- description_snapshot varchar(200), UNIQUE(company_id,invoice_id,line_number),
+ description_snapshot varchar(200), UNIQUE(company_id,invoice_id,line_number), UNIQUE(company_id,id),
  FOREIGN KEY(company_id,invoice_id) REFERENCES pos_purchase_invoices(company_id,id) ON DELETE RESTRICT,
  FOREIGN KEY(company_id,product_id,unit_id) REFERENCES pos_product_units(company_id,product_id,unit_id) ON DELETE RESTRICT,
  FOREIGN KEY(company_id,tax_profile_id) REFERENCES pos_tax_profiles(company_id,id) ON DELETE RESTRICT
@@ -270,7 +270,7 @@ CREATE TABLE IF NOT EXISTS pos_cash_shifts (
  branch_id uuid NOT NULL REFERENCES core_branch(id) ON DELETE RESTRICT, register_id uuid NOT NULL REFERENCES pos_cash_registers(id) ON DELETE RESTRICT,
  status smallint NOT NULL DEFAULT 0 CHECK(status IN(0,1,2)), opened_at timestamptz NOT NULL DEFAULT now(),
  opening_amount numeric(19,4) NOT NULL DEFAULT 0 CHECK(opening_amount>=0), closed_at timestamptz,
- counted_amount numeric(19,4), expected_amount numeric(19,4), closing_difference numeric(19,4), notes varchar(500)
+ counted_amount numeric(19,4), expected_amount numeric(19,4), closing_difference numeric(19,4), notes varchar(500), UNIQUE(company_id,id)
 );
 CREATE TABLE IF NOT EXISTS pos_cash_transactions (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL REFERENCES core_company(id) ON DELETE RESTRICT,
@@ -318,20 +318,20 @@ CREATE TABLE IF NOT EXISTS pos_posting_rules (
 CREATE TABLE IF NOT EXISTS pos_restaurant_areas (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL REFERENCES core_company(id) ON DELETE RESTRICT,
  branch_id uuid NOT NULL REFERENCES core_branch(id) ON DELETE RESTRICT, code varchar(30) NOT NULL, name varchar(100) NOT NULL,
- UNIQUE(company_id,branch_id,code)
+ UNIQUE(company_id,branch_id,code), UNIQUE(company_id,id)
 );
 CREATE TABLE IF NOT EXISTS pos_restaurant_tables (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL REFERENCES core_company(id) ON DELETE RESTRICT,
  branch_id uuid NOT NULL REFERENCES core_branch(id) ON DELETE RESTRICT, area_id uuid, code varchar(30) NOT NULL,
  name varchar(100) NOT NULL, capacity smallint NOT NULL DEFAULT 2 CHECK(capacity>0), status smallint NOT NULL DEFAULT 0,
- UNIQUE(company_id,branch_id,code), FOREIGN KEY(company_id,area_id) REFERENCES pos_restaurant_areas(company_id,id) ON DELETE RESTRICT
+ UNIQUE(company_id,branch_id,code), UNIQUE(company_id,id), FOREIGN KEY(company_id,area_id) REFERENCES pos_restaurant_areas(company_id,id) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS pos_restaurant_orders (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL REFERENCES core_company(id) ON DELETE RESTRICT,
  branch_id uuid NOT NULL REFERENCES core_branch(id) ON DELETE RESTRICT, table_id uuid, order_no varchar(50) NOT NULL,
  order_type smallint NOT NULL CHECK(order_type IN(1,2,3)), status smallint NOT NULL DEFAULT 0,
  customer_id uuid, opened_at timestamptz NOT NULL DEFAULT now(), closed_at timestamptz, notes varchar(500),
- UNIQUE(company_id,branch_id,order_no), FOREIGN KEY(company_id,table_id) REFERENCES pos_restaurant_tables(company_id,id) ON DELETE RESTRICT,
+ UNIQUE(company_id,branch_id,order_no), UNIQUE(company_id,id), FOREIGN KEY(company_id,table_id) REFERENCES pos_restaurant_tables(company_id,id) ON DELETE RESTRICT,
  FOREIGN KEY(company_id,customer_id) REFERENCES pos_customers(company_id,id) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS pos_restaurant_order_lines (
@@ -344,7 +344,7 @@ CREATE TABLE IF NOT EXISTS pos_restaurant_order_lines (
 CREATE TABLE IF NOT EXISTS pos_recipes (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL, product_id uuid NOT NULL,
  version integer NOT NULL DEFAULT 1, yield_quantity numeric(19,4) NOT NULL DEFAULT 1 CHECK(yield_quantity>0),
- is_active boolean NOT NULL DEFAULT true, UNIQUE(company_id,product_id,version),
+ is_active boolean NOT NULL DEFAULT true, UNIQUE(company_id,product_id,version), UNIQUE(company_id,id),
  FOREIGN KEY(company_id,product_id) REFERENCES pos_products(company_id,id) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS pos_recipe_lines (
@@ -371,7 +371,7 @@ CREATE TABLE IF NOT EXISTS pos_sync_operations (
  idempotency_key varchar(100) NOT NULL, operation_type varchar(80) NOT NULL, payload jsonb NOT NULL,
  payload_hash bytea NOT NULL, status smallint NOT NULL DEFAULT 0 CHECK(status IN(0,1,2,3)),
  received_at timestamptz NOT NULL DEFAULT now(), processed_at timestamptz, result_reference_id uuid, error_code varchar(80),
- UNIQUE(company_id,device_id,idempotency_key),
+ UNIQUE(company_id,device_id,idempotency_key), UNIQUE(company_id,id),
  FOREIGN KEY(company_id,device_id) REFERENCES pos_devices(company_id,id) ON DELETE RESTRICT
 );
 CREATE TABLE IF NOT EXISTS pos_sync_conflicts (
@@ -499,7 +499,7 @@ DO $$
 DECLARE t text; c text;
 BEGIN
  FOREACH t IN ARRAY ARRAY[
-  'pos_stock_transfers','pos_stock_counts','pos_stock_movements','pos_cash_registers','pos_cash_shifts',
+  'pos_stock_counts','pos_stock_movements','pos_cash_registers','pos_cash_shifts',
   'pos_cash_transactions','pos_journal_entries','pos_restaurant_areas','pos_restaurant_tables',
   'pos_restaurant_orders','pos_devices','pos_audit_logs'
  ] LOOP
@@ -532,5 +532,21 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_sales_return_invoice_customer') THEN
   ALTER TABLE pos_sales_returns ADD CONSTRAINT fk_pos_sales_return_invoice_customer
    FOREIGN KEY(company_id,customer_id,sales_invoice_id) REFERENCES pos_sales_invoices(company_id,customer_id,id) ON DELETE RESTRICT;
+ END IF;
+END $$;
+
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_stock_transfer_from_branch_tenant') THEN
+  ALTER TABLE pos_stock_transfers ADD CONSTRAINT fk_pos_stock_transfer_from_branch_tenant
+   FOREIGN KEY(company_id,from_branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_stock_transfer_to_branch_tenant') THEN
+  ALTER TABLE pos_stock_transfers ADD CONSTRAINT fk_pos_stock_transfer_to_branch_tenant
+   FOREIGN KEY(company_id,to_branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_cash_transaction_payment') THEN
+  ALTER TABLE pos_cash_transactions ADD CONSTRAINT fk_pos_cash_transaction_payment
+   FOREIGN KEY(company_id,payment_id) REFERENCES pos_payments(company_id,id) ON DELETE RESTRICT;
  END IF;
 END $$;
