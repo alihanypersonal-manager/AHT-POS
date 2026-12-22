@@ -65,7 +65,7 @@ WHERE n.nspname = 'public'
 ORDER BY c.relkind, c.relname;
 
 -- Transfer application tables, partitioned tables, sequences and views only.
-DO $
+DO $do$
 DECLARE item record;
 BEGIN
   FOR item IN
@@ -91,7 +91,7 @@ BEGIN
       EXECUTE format('ALTER MATERIALIZED VIEW %I.%I OWNER TO aht_pos_app', item.nspname, item.relname);
     END IF;
   END LOOP;
-END $;
+END $do$;
 ```
 
 This example assumes the app role is named `aht_pos_app`. If a different role name is configured, adjust the fixed identifier after review. User-defined functions used by triggers may also need ownership transfer before future `CREATE OR REPLACE FUNCTION` migrations; inspect them separately and exclude extension-owned functions. Run the complete test suite and a migration dry-run before reopening application traffic. If the current database contains important data, use a DBA-reviewed migration plan rather than running ownership changes blindly.
