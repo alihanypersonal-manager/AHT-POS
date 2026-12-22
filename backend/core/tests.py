@@ -17,7 +17,6 @@ class HealthEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "migration-in-progress")
 
-@override_settings(DEBUG=True)
 class TenantDatabaseContextTests(TestCase):
     def test_company_scope_is_transaction_local_and_restores_previous_value(self):
         from uuid import uuid4
@@ -47,6 +46,7 @@ class TenantDatabaseContextTests(TestCase):
                 pass
 
 
+@override_settings(DEBUG=True)
 class OrganizationApiTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(username="security-test", password="Strong-Test-Password-2026!")
