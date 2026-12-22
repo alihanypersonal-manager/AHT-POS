@@ -9,10 +9,11 @@
 1. `core.0001_initial`: creates companies, branches, and warehouses.
 2. `core.0002_pos_business_schema`: applies PostgreSQL scripts 001–003 for all POS domains, tenant constraints, and document invariants.
 3. `core.0003_orm_compatible_keys`: applies script 004 and adds surrogate keys where Django ORM requires a single-column primary key.
-4. `backend/core/domain_models.py`: typed unmanaged Django ORM mappings for the physical POS tables; the SQL migrations remain the schema owner.
+4. `core.0004_query_indexes`: applies script 005 for query and foreign-key access paths.
+5. `backend/core/domain_models.py`: typed unmanaged Django ORM mappings for the physical POS tables; the SQL migrations remain the schema owner.
 5. `database/postgresql/verify_schema.sql`: validates table/constraint presence and executes transactional integrity tests.
 
-All four schema scripts are PostgreSQL-native. Do not execute the legacy `database/migrations/*.sql` T-SQL files on PostgreSQL. They are behavioral reference material only.
+All five schema scripts are PostgreSQL-native. Do not execute the legacy `database/migrations/*.sql` T-SQL files on PostgreSQL. They are behavioral reference material only.
 
 ## Domain inventory
 
