@@ -149,3 +149,8 @@ All `pos_*` business tables now have RLS enabled and forced, including for the t
 The Django helper `core.tenant_context.company_scope(company_id)` sets the setting with `set_config(..., true)` inside `transaction.atomic()` and restores the prior value on exit. It is a low-level scope helper only. It must be called with a company ID obtained from a successful authenticated membership/authorization check; never trust a company ID directly from a request body, URL, header, or client-controlled setting.
 
 **Remaining security gate:** user authentication, company membership, branch-level grants, role/permission checks, MFA/recovery, and integration of the trusted company-scope helper into every business service/API are not yet implemented. Business APIs remain unavailable during migration. RLS is defense-in-depth, not a substitute for application authorization. The app database role can set a custom GUC, so application code must never expose arbitrary SQL or a client-controlled way to choose this value.
+
+
+## Repository protection
+
+At the time of this review, GitHub branch protection/rulesets were not enabled for the migration branch. The CI workflow now runs for `fix/**` pushes and pull requests targeting `migration/**`, but a passing workflow is not a merge gate until a repository administrator enables branch protection and marks both CI jobs as required. This setting must be applied in GitHub repository settings; it is not changed by a code migration.
