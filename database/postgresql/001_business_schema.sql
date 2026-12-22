@@ -485,3 +485,52 @@ DROP TRIGGER IF EXISTS trg_pos_product_base_unit_from_unit ON pos_product_units;
 CREATE CONSTRAINT TRIGGER trg_pos_product_base_unit_from_unit
  AFTER INSERT OR UPDATE OR DELETE ON pos_product_units DEFERRABLE INITIALLY DEFERRED
  FOR EACH ROW EXECUTE FUNCTION pos_assert_product_base_unit();
+
+-- Close the remaining tenant-scope gaps on branch and warehouse references.
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_core_warehouse_branch_tenant') THEN
+  ALTER TABLE core_warehouse ADD CONSTRAINT fk_core_warehouse_branch_tenant
+   FOREIGN KEY(company_id,branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT;
+ END IF;
+END $$;
+
+DO $$
+DECLARE t text; c text;
+BEGIN
+ FOREACH t IN ARRAY ARRAY[
+  'pos_stock_transfers','pos_stock_counts','pos_stock_movements','pos_cash_registers','pos_cash_shifts',
+  'pos_cash_transactions','pos_journal_entries','pos_restaurant_areas','pos_restaurant_tables',
+  'pos_restaurant_orders','pos_devices','pos_audit_logs'
+ ] LOOP
+  IF to_regclass(t) IS NOT NULL AND NOT EXISTS (
+   SELECT 1 FROM pg_constraint WHERE conname=('fk_'||t||'_branch_tenant')
+  ) THEN
+   EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I FOREIGN KEY(company_id,branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT',
+     t,'fk_'||t||'_branch_tenant');
+  END IF;
+ END LOOP;
+END $$;
+
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_stock_movement_warehouse_tenant') THEN
+  ALTER TABLE pos_stock_movements ADD CONSTRAINT fk_pos_stock_movement_warehouse_tenant
+   FOREIGN KEY(company_id,branch_id,warehouse_id) REFERENCES core_warehouse(company_id,branch_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_stock_transfer_from_warehouse_tenant') THEN
+  ALTER TABLE pos_stock_transfers ADD CONSTRAINT fk_pos_stock_transfer_from_warehouse_tenant
+   FOREIGN KEY(company_id,from_branch_id,from_warehouse_id) REFERENCES core_warehouse(company_id,branch_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_stock_transfer_to_warehouse_tenant') THEN
+  ALTER TABLE pos_stock_transfers ADD CONSTRAINT fk_pos_stock_transfer_to_warehouse_tenant
+   FOREIGN KEY(company_id,to_branch_id,to_warehouse_id) REFERENCES core_warehouse(company_id,branch_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_pos_sales_invoice_customer_id') THEN
+  ALTER TABLE pos_sales_invoices ADD CONSTRAINT uq_pos_sales_invoice_customer_id UNIQUE(company_id,customer_id,id);
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_sales_return_invoice_customer') THEN
+  ALTER TABLE pos_sales_returns ADD CONSTRAINT fk_pos_sales_return_invoice_customer
+   FOREIGN KEY(company_id,customer_id,sales_invoice_id) REFERENCES pos_sales_invoices(company_id,customer_id,id) ON DELETE RESTRICT;
+ END IF;
+END $$;
