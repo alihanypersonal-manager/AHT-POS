@@ -22,7 +22,8 @@ class TaxProfile(CompanyRow):
     rate = models.DecimalField(max_digits=9, decimal_places=4)
     is_inclusive = models.BooleanField()
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_tax_profiles"
 
 
@@ -31,7 +32,8 @@ class Category(CompanyRow):
     code = models.CharField(max_length=40)
     name = models.CharField(max_length=150)
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_categories"
 
 
@@ -40,7 +42,8 @@ class Unit(CompanyRow):
     name = models.CharField(max_length=80)
     decimal_places = models.SmallIntegerField()
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_units"
 
 
@@ -55,7 +58,8 @@ class Product(CompanyRow):
     track_inventory = models.BooleanField()
     is_active = models.BooleanField()
     created_at = models.DateTimeField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_products"
 
 
@@ -65,7 +69,8 @@ class ProductUnit(CompanyRow):
     conversion_to_base = models.DecimalField(max_digits=19, decimal_places=6)
     is_base = models.BooleanField()
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_product_units"
 
 
@@ -73,7 +78,8 @@ class ProductBarcode(CompanyRow):
     product_id = models.UUIDField()
     barcode = models.CharField(max_length=80)
     is_primary = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_product_barcodes"
 
 
@@ -83,7 +89,8 @@ class ProductPrice(CompanyRow):
     price = models.DecimalField(max_digits=19, decimal_places=4)
     effective_from = models.DateTimeField()
     effective_to = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_product_prices"
 
 
@@ -97,7 +104,8 @@ class Customer(CompanyRow):
     notes = models.CharField(max_length=500, null=True)
     credit_limit = models.DecimalField(max_digits=19, decimal_places=4, null=True)
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_customers"
 
 
@@ -110,7 +118,8 @@ class Supplier(CompanyRow):
     tax_registration_no = models.CharField(max_length=80, null=True)
     notes = models.CharField(max_length=500, null=True)
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_suppliers"
 
 
@@ -119,7 +128,8 @@ class PaymentMethod(CompanyRow):
     name = models.CharField(max_length=100)
     is_cash = models.BooleanField()
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_payment_methods"
 
 
@@ -141,7 +151,8 @@ class PriceList(CompanyRow):
     currency_code = models.CharField(max_length=3)
     is_default = models.BooleanField()
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_price_lists"
 
 
@@ -152,7 +163,8 @@ class PriceListItem(CompanyRow):
     unit_price = models.DecimalField(max_digits=19, decimal_places=4)
     effective_from = models.DateTimeField()
     effective_to = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_price_list_items"
 
 
@@ -162,7 +174,8 @@ class StockBalance(CompanyRow):
     quantity_on_hand = models.DecimalField(max_digits=19, decimal_places=4)
     average_unit_cost = models.DecimalField(max_digits=19, decimal_places=4)
     updated_at = models.DateTimeField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_stock_balances"
 
 
@@ -178,7 +191,8 @@ class StockDocument(CompanyRow):
     idempotency_key = models.CharField(max_length=100)
     created_at = models.DateTimeField()
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_stock_documents"
 
 
@@ -193,7 +207,8 @@ class StockDocumentLine(CompanyRow):
     unit_cost = models.DecimalField(max_digits=19, decimal_places=4, null=True)
     line_cost = models.DecimalField(max_digits=19, decimal_places=4, null=True)
     description_snapshot = models.CharField(max_length=200, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_stock_document_lines"
 
 
@@ -210,7 +225,8 @@ class StockTransfer(CompanyRow):
     idempotency_key = models.CharField(max_length=100)
     created_at = models.DateTimeField()
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_stock_transfers"
 
 
@@ -223,7 +239,8 @@ class StockTransferLine(CompanyRow):
     conversion_snapshot = models.DecimalField(max_digits=19, decimal_places=6)
     base_quantity = models.DecimalField(max_digits=19, decimal_places=4)
     description_snapshot = models.CharField(max_length=200, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_stock_transfer_lines"
 
 
@@ -239,7 +256,8 @@ class StockCount(CompanyRow):
     notes = models.CharField(max_length=500, null=True)
     idempotency_key = models.CharField(max_length=100)
     created_at = models.DateTimeField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_stock_counts"
 
 
@@ -250,7 +268,8 @@ class StockCountLine(CompanyRow):
     counted_quantity = models.DecimalField(max_digits=19, decimal_places=4, null=True)
     average_cost_snapshot = models.DecimalField(max_digits=19, decimal_places=4)
     is_counted = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_stock_count_lines"
 
 
@@ -266,7 +285,8 @@ class StockMovement(CompanyRow):
     occurred_at = models.DateTimeField()
     idempotency_key = models.CharField(max_length=100)
     created_at = models.DateTimeField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_stock_movements"
 
 
@@ -289,7 +309,8 @@ class PurchaseInvoice(CompanyRow):
     idempotency_key = models.CharField(max_length=100)
     created_at = models.DateTimeField()
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_purchase_invoices"
 
 
@@ -310,7 +331,8 @@ class PurchaseInvoiceLine(CompanyRow):
     line_net = models.DecimalField(max_digits=19, decimal_places=4)
     line_total = models.DecimalField(max_digits=19, decimal_places=4)
     description_snapshot = models.CharField(max_length=200, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_purchase_invoice_lines"
 
 
@@ -329,7 +351,8 @@ class SupplierPayment(CompanyRow):
     idempotency_key = models.CharField(max_length=100)
     created_at = models.DateTimeField()
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_supplier_payments"
 
 
@@ -340,7 +363,8 @@ class SupplierPaymentAllocation(CompanyRow):
     amount = models.DecimalField(max_digits=19, decimal_places=4)
     allocated_at = models.DateTimeField()
     is_reversed = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_supplier_payment_allocations"
 
 
@@ -360,7 +384,8 @@ class PurchaseReturn(CompanyRow):
     idempotency_key = models.CharField(max_length=100)
     created_at = models.DateTimeField()
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_purchase_returns"
 
 
@@ -380,7 +405,8 @@ class PurchaseReturnLine(CompanyRow):
     line_net = models.DecimalField(max_digits=19, decimal_places=4)
     line_total = models.DecimalField(max_digits=19, decimal_places=4)
     description_snapshot = models.CharField(max_length=200, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_purchase_return_lines"
 
 
@@ -402,7 +428,8 @@ class SalesInvoice(CompanyRow):
     customer_name_snapshot = models.CharField(max_length=200, null=True)
     created_at = models.DateTimeField()
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_sales_invoices"
 
 
@@ -425,7 +452,8 @@ class SalesInvoiceLine(CompanyRow):
     cogs_unit_cost_snapshot = models.DecimalField(max_digits=19, decimal_places=4)
     cogs_amount = models.DecimalField(max_digits=19, decimal_places=4)
     description_snapshot = models.CharField(max_length=200, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_sales_invoice_lines"
 
 
@@ -445,7 +473,8 @@ class SalesReturn(CompanyRow):
     idempotency_key = models.CharField(max_length=100)
     created_at = models.DateTimeField()
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_sales_returns"
 
 
@@ -467,7 +496,8 @@ class SalesReturnLine(CompanyRow):
     cogs_unit_cost_snapshot = models.DecimalField(max_digits=19, decimal_places=4)
     cogs_amount = models.DecimalField(max_digits=19, decimal_places=4)
     description_snapshot = models.CharField(max_length=200, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_sales_return_lines"
 
 
@@ -488,7 +518,8 @@ class Payment(CompanyRow):
     status = models.SmallIntegerField()
     idempotency_key = models.CharField(max_length=100)
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_payments"
 
 
@@ -499,7 +530,8 @@ class PaymentAllocation(CompanyRow):
     allocated_at = models.DateTimeField()
     customer_id = models.UUIDField()
     is_reversed = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_payment_allocations"
 
 
@@ -508,7 +540,8 @@ class CashRegister(CompanyRow):
     code = models.CharField(max_length=30)
     name = models.CharField(max_length=100)
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_cash_registers"
 
 
@@ -523,7 +556,8 @@ class CashShift(CompanyRow):
     expected_amount = models.DecimalField(max_digits=19, decimal_places=4, null=True)
     closing_difference = models.DecimalField(max_digits=19, decimal_places=4, null=True)
     notes = models.CharField(max_length=500, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_cash_shifts"
 
 
@@ -536,7 +570,8 @@ class CashTransaction(CompanyRow):
     description = models.CharField(max_length=250, null=True)
     occurred_at = models.DateTimeField()
     idempotency_key = models.CharField(max_length=100)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_cash_transactions"
 
 
@@ -547,7 +582,8 @@ class Account(CompanyRow):
     account_type = models.SmallIntegerField()
     is_posting = models.BooleanField()
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_accounts"
 
 
@@ -556,7 +592,8 @@ class FiscalPeriod(CompanyRow):
     starts_on = models.DateField()
     ends_on = models.DateField()
     status = models.SmallIntegerField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_fiscal_periods"
 
 
@@ -572,7 +609,8 @@ class JournalEntry(CompanyRow):
     reversal_of_id = models.UUIDField(null=True)
     created_at = models.DateTimeField()
     posted_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_journal_entries"
 
 
@@ -583,7 +621,8 @@ class JournalEntryLine(CompanyRow):
     debit = models.DecimalField(max_digits=19, decimal_places=4)
     credit = models.DecimalField(max_digits=19, decimal_places=4)
     description = models.CharField(max_length=300, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_journal_entry_lines"
 
 
@@ -592,7 +631,8 @@ class PostingRule(CompanyRow):
     debit_account_id = models.UUIDField(null=True)
     credit_account_id = models.UUIDField(null=True)
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_posting_rules"
 
 
@@ -600,7 +640,8 @@ class RestaurantArea(CompanyRow):
     branch_id = models.UUIDField()
     code = models.CharField(max_length=30)
     name = models.CharField(max_length=100)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_restaurant_areas"
 
 
@@ -611,7 +652,8 @@ class RestaurantTable(CompanyRow):
     name = models.CharField(max_length=100)
     capacity = models.SmallIntegerField()
     status = models.SmallIntegerField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_restaurant_tables"
 
 
@@ -625,7 +667,8 @@ class RestaurantOrder(CompanyRow):
     opened_at = models.DateTimeField()
     closed_at = models.DateTimeField(null=True)
     notes = models.CharField(max_length=500, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_restaurant_orders"
 
 
@@ -637,7 +680,8 @@ class RestaurantOrderLine(CompanyRow):
     notes = models.CharField(max_length=300, null=True)
     status = models.SmallIntegerField()
     sent_to_kitchen_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_restaurant_order_lines"
 
 
@@ -646,7 +690,8 @@ class Recipe(CompanyRow):
     version = models.IntegerField()
     yield_quantity = models.DecimalField(max_digits=19, decimal_places=4)
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_recipes"
 
 
@@ -655,7 +700,8 @@ class RecipeLine(CompanyRow):
     ingredient_product_id = models.UUIDField()
     quantity = models.DecimalField(max_digits=19, decimal_places=4)
     unit_id = models.UUIDField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_recipe_lines"
 
 
@@ -666,7 +712,8 @@ class KitchenTicket(CompanyRow):
     status = models.SmallIntegerField()
     created_at = models.DateTimeField()
     completed_at = models.DateTimeField(null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_kitchen_tickets"
 
 
@@ -677,7 +724,8 @@ class ModifierGroup(CompanyRow):
     max_select = models.SmallIntegerField()
     is_required = models.BooleanField()
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_modifier_groups"
 
 
@@ -687,7 +735,8 @@ class ModifierOption(CompanyRow):
     name = models.CharField(max_length=120)
     price_delta = models.DecimalField(max_digits=19, decimal_places=4)
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_modifier_options"
 
 
@@ -695,7 +744,8 @@ class ProductModifierGroup(CompanyRow):
     product_id = models.UUIDField()
     modifier_group_id = models.UUIDField()
     sort_order = models.IntegerField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_product_modifier_groups"
 
 
@@ -704,7 +754,8 @@ class RestaurantOrderLineModifier(CompanyRow):
     modifier_option_id = models.UUIDField()
     quantity = models.DecimalField(max_digits=19, decimal_places=4)
     price_delta_snapshot = models.DecimalField(max_digits=19, decimal_places=4)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_restaurant_order_line_modifiers"
 
 
@@ -715,7 +766,8 @@ class Device(CompanyRow):
     device_key_hash = models.CharField(max_length=255, null=True)
     last_seen_at = models.DateTimeField(null=True)
     is_active = models.BooleanField()
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_devices"
 
 
@@ -730,7 +782,8 @@ class SyncOperation(CompanyRow):
     processed_at = models.DateTimeField(null=True)
     result_reference_id = models.UUIDField(null=True)
     error_code = models.CharField(max_length=80, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_sync_operations"
 
 
@@ -741,7 +794,8 @@ class SyncConflict(CompanyRow):
     resolution_status = models.SmallIntegerField()
     resolved_at = models.DateTimeField(null=True)
     resolution_notes = models.CharField(max_length=500, null=True)
-    class Meta(CompanyRow.Meta):
+    class Meta:
+        managed = False
         db_table = "pos_sync_conflicts"
 
 
