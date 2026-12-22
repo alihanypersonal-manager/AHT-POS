@@ -16,7 +16,12 @@
 - [x] Apply complete PostgreSQL schema through Django migrations and pass database integrity verification in CI run #201.
 - [x] Expand integrity verification for return quantity limits, negative-stock policy, allocation caps, journal balancing, and posted-document immutability (CI run #205, 10 backend tests passed).
 - [x] Add typed unmanaged Django ORM mappings for all PostgreSQL business tables and verify every mapping resolves to a real table (CI run #205).
-- [ ] Rehearse legacy SQL Server data import, backup/restore, regression and release acceptance.
+- [x] Inspect legacy SQL Server T-SQL migration sources and document the verified table-level PostgreSQL target map and type-conversion/ETL rules (`docs/SQLSERVER-POSTGRESQL-MAPPING.md`).
+- [x] Add deterministic populated PostgreSQL backup/restore fixture and CI assertions for restored company/product records.
+- [x] Add synthetic 100,000-row stock-ledger performance workload and product/date index; CI runs `EXPLAIN (ANALYZE, BUFFERS)` and verifies all generated rows survive backup/restore.
+- [ ] Execute SQL Server import rehearsal against the actual source catalog and approved data export; no real source database/dump is currently available.
+- [ ] Review benchmark execution plan/latency from successful CI and establish a representative production-scale acceptance threshold.
+- [ ] Complete production backup/restore, regression and release acceptance.
 
 
 **Execution order:** The product is delivered in the 11 user-approved phases below. Authentication and permissions are intentionally phase 10.
