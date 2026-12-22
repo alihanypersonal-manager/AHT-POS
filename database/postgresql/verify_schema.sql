@@ -18,6 +18,12 @@ BEGIN
  ]) AS t
  WHERE to_regclass(t) IS NULL;
  IF missing IS NOT NULL THEN RAISE EXCEPTION 'Missing POS schema tables: %',missing; END IF;
+ IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='pos_stock_balances' AND column_name='id') THEN
+  RAISE EXCEPTION 'Stock balances surrogate key is missing';
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='pos_product_modifier_groups' AND column_name='id') THEN
+  RAISE EXCEPTION 'Product modifier group surrogate key is missing';
+ END IF;
  IF (SELECT count(*) FROM pg_constraint WHERE conname IN (
   'fk_core_warehouse_branch_tenant','fk_pos_stock_balance_warehouse_tenant',
   'fk_pos_sales_return_invoice_customer','fk_pos_payment_invoice_customer_tenant',
