@@ -94,7 +94,7 @@ jobs:
             pg_dump -h 127.0.0.1 -U aht_pos -d aht_pos -Fc -f /backup/aht_pos_ci.dump
             createdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
             pg_restore --no-owner --no-privileges -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check /backup/aht_pos_ci.dump
-            restored_tables=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND left(table_name,4)=chr(112)||chr(111)||chr(115)||chr(95)")
+            restored_tables=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema=current_schema() AND left(table_name,4)=chr(112)||chr(111)||chr(115)||chr(95)")
             test "$restored_tables" -ge 50
             dropdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
           '
