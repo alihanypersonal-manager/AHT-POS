@@ -7,7 +7,7 @@ DO $$
 DECLARE r record;
 BEGIN
  FOR r IN
-  SELECT c.relname
+  SELECT c.oid,c.relname
   FROM pg_class c
   JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname=current_schema() AND c.relkind='r' AND c.relname LIKE 'pos\_%' ESCAPE '\'
@@ -24,7 +24,7 @@ BEGIN
 
   IF NOT EXISTS (
    SELECT 1 FROM pg_policy
-   WHERE polrelid=to_regclass(format('%I',r.relname)) AND polname='aht_company_isolation_v1'
+   WHERE polrelid=r.oid AND polname='aht_company_isolation_v1'
   ) THEN
    EXECUTE format(
     'CREATE POLICY aht_company_isolation_v1 ON %I FOR ALL
