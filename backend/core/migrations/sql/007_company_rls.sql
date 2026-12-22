@@ -10,7 +10,7 @@ BEGIN
   SELECT c.oid,c.relname
   FROM pg_class c
   JOIN pg_namespace n ON n.oid=c.relnamespace
-  WHERE n.nspname=current_schema() AND c.relkind='r' AND c.relname LIKE 'pos\_%' ESCAPE '\'
+  WHERE n.nspname=current_schema() AND c.relkind='r' AND left(c.relname,4)='pos_'
  LOOP
   IF NOT EXISTS (
    SELECT 1 FROM information_schema.columns
