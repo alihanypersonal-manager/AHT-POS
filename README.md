@@ -3,32 +3,33 @@
 AHT POS is a hybrid point-of-sale and business-management platform for retail businesses and restaurants.
 
 ## Product direction
-
 - One shared core for shops, supermarkets, restaurants, and cafes.
 - Offline-first checkout with queued synchronization when connectivity returns.
-- Modular capabilities that can be enabled by business type and subscription.
-- A path from POS to a broader ERP platform.
-- Separate repository and codebase from AHT ERP, with future integration considered through documented APIs.
+- Modular capabilities for different business types.
+- A path to integrate with AHT ERP through versioned APIs.
+- Separate product repository and database from AHT ERP.
 
-## Initial technology direction
-
-| Layer | Direction |
+## Technology stack
+| Layer | Technology |
 |---|---|
-| Web client | React / Next.js, TypeScript, PWA, Arabic RTL |
-| API | ASP.NET Core Web API, C# |
-| Primary database | Microsoft SQL Server |
-| Offline client data | IndexedDB, Service Worker, durable outbox |
-| Deployment | Company server first; deployment model to be finalized during architecture validation |
+| Web client | React + TypeScript + Vite + PWA |
+| API | Python + Django REST Framework |
+| Database | PostgreSQL 16 |
+| Application server | Gunicorn |
+| Reverse proxy | Nginx |
+| Deployment | Docker Compose |
+| CI | GitHub Actions |
 
-These are the approved starting directions, not a claim that implementation is complete.
+This stack matches the AHT ERP baseline. The products remain separate applications with independent databases and APIs.
+
+## Migration status
+The branch `migration/django-postgresql` contains the Django/PostgreSQL runtime foundation, Docker Compose deployment, Nginx routing, and PostgreSQL-backed CI checks. Business-domain models and endpoints are still being ported. The previous ASP.NET Core and SQL Server implementation remains in the repository as a migration reference and is not yet functionally replaced.
+
+Do not deploy this branch with production or customer data until all business modules, data conversion, regression tests, and backup/restore acceptance are complete.
 
 ## Documentation
-
-- [Requirements (SRS)](docs/SRS.md)
+- [Requirements](docs/SRS.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database design](docs/DATABASE.md)
-- [Roadmap and delivery checklist](docs/ROADMAP.md)
-
-## Current status
-
-The repository has been initialized with project documentation. Application code, automated tests, CI/CD, and server deployment have not yet been implemented.
+- [Migration plan](docs/MIGRATION-PLAN.md)
+- [Roadmap](docs/ROADMAP.md)
