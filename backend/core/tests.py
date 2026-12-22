@@ -188,6 +188,50 @@ class OrganizationApiTests(TestCase):
             404,
         )
 
+    def test_branch_membership_composite_foreign_keys_reject_cross_company_links(self):
+        from django.db import IntegrityError, transaction
+        from core.models import Branch, BranchMembership, Company, CompanyMembership
+
+        first = self.client.post("/api/companies", {
+            "code": "TENANT-A", "name": "Tenant A", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }, content_type="application/json")
+        second = self.client.post("/api/companies", {
+            "code": "TENANT-B", "name": "Tenant B", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }, content_type="application/json")
+        first_company = Company.objects.get(pk=first.json()["id"])
+        second_company = Company.objects.get(pk=second.json()["id"])
+        first_branch_response = self.client.post(
+            f"/api/companies/{first_company.id}/branches",
+            {"code": "A", "name": "A"},
+            content_type="application/json",
+        )
+        second_branch_response = self.client.post(
+            f"/api/companies/{second_company.id}/branches",
+            {"code": "B", "name": "B"},
+            content_type="application/json",
+        )
+        second_branch = Branch.objects.get(pk=second_branch_response.json()["id"])
+
+        target_user = get_user_model().objects.create_user(
+            username="tenant-fk-user", password="Strong-Tenant-Password-2026!"
+        )
+        created = self.client.post(
+            f"/api/companies/{first_company.id}/memberships",
+            {"username": "tenant-fk-user", "role": "manager"},
+            content_type="application/json",
+        )
+        membership = CompanyMembership.objects.get(pk=created.json()["id"])
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                BranchMembership.objects.create(
+                    company=first_company,
+                    membership=membership,
+                    branch=second_branch,
+                    role=BranchMembership.Role.MANAGER,
+                )
+
     def test_duplicate_company_code_returns_conflict(self):
         payload = {
             "code": "DUP", "name": "Duplicate", "currencyCode": "EGP",
