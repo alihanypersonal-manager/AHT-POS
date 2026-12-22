@@ -37,7 +37,7 @@ CREATE OR REPLACE FUNCTION pos_validate_journal_period() RETURNS trigger LANGUAG
 DECLARE period_start date; period_end date; period_status smallint;
 BEGIN
  SELECT starts_on,ends_on,status INTO period_start,period_end,period_status
- FROM pos_fiscal_periods WHERE company_id=NEW.company_id AND id=NEW.fiscal_period_id;
+ FROM pos_fiscal_periods WHERE company_id=NEW.company_id AND id=NEW.fiscal_period_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Fiscal period does not belong to this company'; END IF;
  IF NEW.entry_date<period_start OR NEW.entry_date>period_end THEN
   RAISE EXCEPTION 'Journal entry date is outside the selected fiscal period';
@@ -148,6 +148,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_pos_one_open_cash_shift
 CREATE UNIQUE INDEX IF NOT EXISTS ux_pos_one_active_order_per_table
  ON pos_restaurant_orders(company_id,table_id) WHERE table_id IS NOT NULL AND status IN(0,1,2);
 
-ALTER TABLE pos_recipe_lines ADD CONSTRAINT uq_pos_recipe_ingredient_unit UNIQUE(company_id,recipe_id,ingredient_product_id,unit_id);
-ALTER TABLE pos_restaurant_order_lines ADD CONSTRAINT ck_pos_restaurant_order_line_quantity CHECK(quantity>0 AND unit_price>=0);
-ALTER TABLE pos_modifier_groups ADD CONSTRAINT ck_pos_modifier_selection_range CHECK(max_select>=min_select AND min_select>=0);
+DO $
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_pos_recipe_ingredient_unit') THEN
+  ALTER TABLE pos_recipe_lines ADD CONSTRAINT uq_pos_recipe_ingredient_unit UNIQUE(company_id,recipe_id,ingredient_product_id,unit_id);
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_pos_restaurant_order_line_quantity') THEN
+  ALTER TABLE pos_restaurant_order_lines ADD CONSTRAINT ck_pos_restaurant_order_line_quantity CHECK(quantity>0 AND unit_price>=0);
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ck_pos_modifier_selection_range') THEN
+  ALTER TABLE pos_modifier_groups ADD CONSTRAINT ck_pos_modifier_selection_range CHECK(max_select>=min_select AND min_select>=0);
+ END IF;
+END $;
