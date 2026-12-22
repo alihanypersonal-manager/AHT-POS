@@ -1,9 +1,11 @@
-from django.contrib.auth import logout as django_logout, update_session_auth_hash
+from django.contrib.auth import get_user_model, logout as django_logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 
@@ -53,3 +55,32 @@ def change_password(request):
     # other sessions created with the old password.
     update_session_auth_hash(request, request.user)
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["POST"])
+@permission_classes([IsAdminUser])
+def revoke_user_sessions(request):
+    target_user_id = request.data.get("userId")
+    if not isinstance(target_user_id, str) or not target_user_id.strip():
+        return Response(
+            {"detail": "يجب تحديد معرف المستخدم."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    User = get_user_model()
+    if not User.objects.filter(pk=target_user_id).exists():
+        return Response(
+            {"detail": "المستخدم غير موجود."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    revoked = 0
+    sessions = Session.objects.filter(expire_date__gt=timezone.now()).iterator()
+    for session in sessions:
+        try:
+            data = session.get_decoded()
+        except (ValueError, TypeError):
+            continue
+        if data.get("_auth_user_id") == target_user_id:
+            session.delete()
+            revoked += 1
+    return Response({"revokedSessions": revoked}, status=status.HTTP_200_OK)
