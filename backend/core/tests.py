@@ -1,6 +1,4 @@
-from django.test import TestCase
-from django.urls import reverse
-from django.db import connection
+from django.test import TestCase, override_settings
 
 class HealthEndpointTests(TestCase):
     def test_liveness(self):
@@ -17,3 +15,51 @@ class HealthEndpointTests(TestCase):
         response = self.client.get("/api/v1/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "migration-in-progress")
+
+@override_settings(DEBUG=True)
+class OrganizationApiTests(TestCase):
+    def test_company_branch_warehouse_flow_and_tenant_scope(self):
+        response = self.client.post("/api/companies", {
+            "code": "AHT", "name": "AHT Test", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }, content_type="application/json")
+        self.assertEqual(response.status_code, 201)
+        company_id = response.json()["id"]
+
+        branch = self.client.post(f"/api/companies/{company_id}/branches", {
+            "code": "MAIN", "name": "Main Branch"
+        }, content_type="application/json")
+        self.assertEqual(branch.status_code, 201)
+        branch_id = branch.json()["id"]
+
+        warehouse = self.client.post(
+            f"/api/companies/{company_id}/branches/{branch_id}/warehouses",
+            {"code": "STORE", "name": "Main Store"},
+            content_type="application/json"
+        )
+        self.assertEqual(warehouse.status_code, 201)
+
+        other_company = self.client.post("/api/companies", {
+            "code": "OTHER", "name": "Other Company", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }, content_type="application/json")
+        self.assertEqual(other_company.status_code, 201)
+        other_id = other_company.json()["id"]
+
+        wrong_scope = self.client.get(
+            f"/api/companies/{other_id}/branches/{branch_id}/warehouses"
+        )
+        self.assertEqual(wrong_scope.status_code, 404)
+
+    def test_duplicate_company_code_returns_conflict(self):
+        payload = {
+            "code": "DUP", "name": "Duplicate", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }
+        self.assertEqual(self.client.post("/api/companies", payload, content_type="application/json").status_code, 201)
+        self.assertEqual(self.client.post("/api/companies", payload, content_type="application/json").status_code, 409)
+
+    def test_business_api_is_hidden_when_debug_is_off(self):
+        with override_settings(DEBUG=False):
+            response = self.client.get("/api/companies")
+            self.assertEqual(response.status_code, 404)
