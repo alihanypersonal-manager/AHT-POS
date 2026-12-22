@@ -18,6 +18,35 @@ class HealthEndpointTests(TestCase):
         self.assertEqual(response.json()["status"], "migration-in-progress")
 
 @override_settings(DEBUG=True)
+class TenantDatabaseContextTests(TestCase):
+    def test_company_scope_is_transaction_local_and_restores_previous_value(self):
+        from uuid import uuid4
+        from django.db import connection
+        from .tenant_context import company_scope
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('aht.current_company_id', true)")
+            previous = cursor.fetchone()[0] or ""
+
+        company_id = uuid4()
+        with company_scope(company_id):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT current_setting('aht.current_company_id', true)")
+                self.assertEqual(cursor.fetchone()[0], str(company_id))
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('aht.current_company_id', true)")
+            restored = cursor.fetchone()[0] or ""
+        self.assertEqual(restored, previous)
+
+    def test_company_scope_requires_a_company_id(self):
+        from .tenant_context import company_scope
+
+        with self.assertRaises(ValueError):
+            with company_scope(None):
+                pass
+
+
 class OrganizationApiTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(username="security-test", password="Strong-Test-Password-2026!")
