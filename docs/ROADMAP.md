@@ -11,6 +11,7 @@
 - [x] Port company / branch / warehouse domain (Django models, PostgreSQL migration, DRF CRUD API, tenant-scope checks, soft deactivation; CI run #159 passed, including company deactivation cascade tests).
 - [x] Define complete PostgreSQL physical schema for catalog, inventory, purchasing, sales, cash, accounting, restaurant, devices, audit and sync.
 - [x] Add tenant-scoped composite keys, branch/warehouse ownership constraints, and uniqueness rules.
+- [x] Add PostgreSQL query and foreign-key indexes through Django migration `core.0004_query_indexes` (CI run #211).
 - [x] Add posting/immutability, weighted-average balance policy guard, payment allocation limits, return quantity limits, fiscal-period and journal balancing invariants.
 - [x] Apply complete PostgreSQL schema through Django migrations and pass database integrity verification in CI run #201.
 - [x] Expand integrity verification for return quantity limits, negative-stock policy, allocation caps, journal balancing, and posted-document immutability (CI run #205, 10 backend tests passed).
