@@ -550,3 +550,31 @@ BEGIN
    FOREIGN KEY(company_id,payment_id) REFERENCES pos_payments(company_id,id) ON DELETE RESTRICT;
  END IF;
 END $$;
+
+-- Enforce tenant ownership for the remaining cross-domain references.
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_cash_shift_register_tenant') THEN
+  ALTER TABLE pos_cash_shifts ADD CONSTRAINT fk_pos_cash_shift_register_tenant
+   FOREIGN KEY(company_id,register_id) REFERENCES pos_cash_registers(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_cash_transaction_shift_tenant') THEN
+  ALTER TABLE pos_cash_transactions ADD CONSTRAINT fk_pos_cash_transaction_shift_tenant
+   FOREIGN KEY(company_id,shift_id) REFERENCES pos_cash_shifts(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_pos_sales_return_customer_id') THEN
+  ALTER TABLE pos_sales_returns ADD CONSTRAINT uq_pos_sales_return_customer_id UNIQUE(company_id,customer_id,id);
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_payment_invoice_customer_tenant') THEN
+  ALTER TABLE pos_payments ADD CONSTRAINT fk_pos_payment_invoice_customer_tenant
+   FOREIGN KEY(company_id,customer_id,sales_invoice_id) REFERENCES pos_sales_invoices(company_id,customer_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_payment_return_customer_tenant') THEN
+  ALTER TABLE pos_payments ADD CONSTRAINT fk_pos_payment_return_customer_tenant
+   FOREIGN KEY(company_id,customer_id,sales_return_id) REFERENCES pos_sales_returns(company_id,customer_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_audit_device_tenant') THEN
+  ALTER TABLE pos_audit_logs ADD CONSTRAINT fk_pos_audit_device_tenant
+   FOREIGN KEY(company_id,device_id) REFERENCES pos_devices(company_id,id) ON DELETE RESTRICT;
+ END IF;
+END $$;
