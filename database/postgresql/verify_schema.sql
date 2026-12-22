@@ -58,7 +58,7 @@ DECLARE
  cust uuid:=gen_random_uuid(); pm uuid:=gen_random_uuid(); inv1 uuid:=gen_random_uuid(); inv2 uuid:=gen_random_uuid();
  pay uuid:=gen_random_uuid(); acc1 uuid:=gen_random_uuid(); acc2 uuid:=gen_random_uuid(); period_id uuid:=gen_random_uuid();
  je uuid:=gen_random_uuid(); bad_je uuid:=gen_random_uuid(); blocked boolean;
- movement uuid:=gen_random_uuid(); sale_line uuid:=gen_random_uuid(); ret1 uuid:=gen_random_uuid(); ret2 uuid:=gen_random_uuid();
+ movement uuid:=gen_random_uuid(); sale_line uuid:=gen_random_uuid(); ret1 uuid:=gen_random_uuid(); ret2 uuid:=gen_random_uuid(); bad_unit uuid;
 BEGIN
  INSERT INTO core_company(id,code,name,currency_code,time_zone_id,is_active,created_at_utc)
  VALUES(ca,'CI-'||left(ca::text,8),'CI Company A','EGP','Africa/Cairo',true,now()),
@@ -151,21 +151,17 @@ BEGIN
  -- A product cannot declare a non-base product unit as its base unit.
  INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active)
  VALUES(gen_random_uuid(),ca,'BOX','Box',0,true);
- DECLARE
-  bad_unit uuid;
+ SELECT id INTO bad_unit FROM pos_units WHERE company_id=ca AND code='BOX';
+ INSERT INTO pos_product_units(id,company_id,product_id,unit_id,conversion_to_base,is_base,is_active)
+ VALUES(gen_random_uuid(),ca,p,bad_unit,2,false,true);
+ blocked:=false;
  BEGIN
-  SELECT id INTO bad_unit FROM pos_units WHERE company_id=ca AND code='BOX';
-  INSERT INTO pos_product_units(id,company_id,product_id,unit_id,conversion_to_base,is_base,is_active)
-  VALUES(gen_random_uuid(),ca,p,bad_unit,2,false,true);
-  blocked:=false;
-  BEGIN
-   UPDATE pos_products SET base_unit_id=bad_unit WHERE company_id=ca AND id=p;
-   SET CONSTRAINTS ALL IMMEDIATE;
-  EXCEPTION WHEN foreign_key_violation OR raise_exception THEN blocked:=true;
-  END;
-  SET CONSTRAINTS ALL DEFERRED;
-  IF NOT blocked THEN RAISE EXCEPTION 'Mismatched product base unit was accepted'; END IF;
+  UPDATE pos_products SET base_unit_id=bad_unit WHERE company_id=ca AND id=p;
+  SET CONSTRAINTS ALL IMMEDIATE;
+ EXCEPTION WHEN foreign_key_violation OR raise_exception THEN blocked:=true;
  END;
+ SET CONSTRAINTS ALL DEFERRED;
+ IF NOT blocked THEN RAISE EXCEPTION 'Mismatched product base unit was accepted'; END IF;
 
 
  INSERT INTO pos_sales_returns(id,company_id,branch_id,warehouse_id,sales_invoice_id,customer_id,document_no,business_date,
