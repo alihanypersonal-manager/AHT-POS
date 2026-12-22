@@ -37,3 +37,6 @@ CREATE INDEX IF NOT EXISTS ix_pos_devices_branch_active ON pos_devices(company_i
 CREATE INDEX IF NOT EXISTS ix_pos_sync_device_status ON pos_sync_operations(company_id,device_id,status,received_at DESC);
 CREATE INDEX IF NOT EXISTS ix_pos_sync_conflicts_open ON pos_sync_conflicts(company_id,resolution_status);
 CREATE INDEX IF NOT EXISTS ix_pos_audit_entity_time ON pos_audit_logs(company_id,entity_name,entity_id,occurred_at DESC);
+
+-- Product/time access path for inventory ledger browsing and stock-card reports.
+CREATE INDEX IF NOT EXISTS ix_pos_stock_movements_product_date ON pos_stock_movements(company_id,product_id,occurred_at DESC);
