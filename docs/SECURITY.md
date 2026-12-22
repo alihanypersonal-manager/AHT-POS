@@ -48,6 +48,54 @@ ORDER BY tablename;
 
 The app role must show all five privilege flags as false. The app role must own the application tables if it is expected to apply future Django schema migrations. Never give the app role superuser privileges to work around ownership errors.
 
+
+### Existing-volume ownership migration (maintenance window only)
+
+After the restricted role exists and a verified backup has been taken, inspect application-object ownership. If the current bootstrap administrator owns existing application tables, Django may read them only after explicit grants, but it cannot safely apply future schema migrations unless it owns the objects. For this project, transfer only objects in the application `public` schema; do not transfer PostgreSQL system objects or extension-owned objects.
+
+Run as the bootstrap administrator after reviewing the object list:
+
+```sql
+-- Review first. Confirm these are AHT POS application objects.
+SELECT c.relkind, n.nspname, c.relname, pg_get_userbyid(c.relowner) AS owner
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r','p','S','v','m')
+ORDER BY c.relkind, c.relname;
+
+-- Transfer application tables, partitioned tables, sequences and views only.
+DO $
+DECLARE item record;
+BEGIN
+  FOR item IN
+    SELECT c.relkind, n.nspname, c.relname
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r','p','S','v','m')
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_depend d
+        WHERE d.classid = 'pg_class'::regclass
+          AND d.objid = c.oid
+          AND d.deptype = 'e'
+      )
+  LOOP
+    IF item.relkind IN ('r','p') THEN
+      EXECUTE format('ALTER TABLE %I.%I OWNER TO aht_pos_app', item.nspname, item.relname);
+    ELSIF item.relkind = 'S' THEN
+      EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO aht_pos_app', item.nspname, item.relname);
+    ELSIF item.relkind = 'v' THEN
+      EXECUTE format('ALTER VIEW %I.%I OWNER TO aht_pos_app', item.nspname, item.relname);
+    ELSIF item.relkind = 'm' THEN
+      EXECUTE format('ALTER MATERIALIZED VIEW %I.%I OWNER TO aht_pos_app', item.nspname, item.relname);
+    END IF;
+  END LOOP;
+END $;
+```
+
+This example assumes the app role is named `aht_pos_app`. If a different role name is configured, adjust the fixed identifier after review. User-defined functions used by triggers may also need ownership transfer before future `CREATE OR REPLACE FUNCTION` migrations; inspect them separately and exclude extension-owned functions. Run the complete test suite and a migration dry-run before reopening application traffic. If the current database contains important data, use a DBA-reviewed migration plan rather than running ownership changes blindly.
+
 ## TLS / internet exposure
 
 The bundled Nginx container listens on HTTP port 80 and the host publishes `AHT_HTTP_PORT` (default 8080). This is suitable only for local/LAN development behind a trusted network. Do not expose this port directly to the public internet.
