@@ -1,5 +1,5 @@
-from django.urls import path
 from django.http import JsonResponse
+from django.urls import path
 from django.views.decorators.http import require_GET
 
 @require_GET
@@ -16,4 +16,4 @@ def api_root(request):
         },
     })
 
-urlpatterns = [path("", api_root)],
+urlpatterns = [path("", api_root)]
