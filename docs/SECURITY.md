@@ -8,6 +8,8 @@
 - Django no longer has an insecure production SECRET_KEY fallback. With `DEBUG=false`, startup fails unless a unique `DJANGO_SECRET_KEY` is supplied.
 - Django REST Framework now defaults to authenticated access. Session and Basic authentication are configured; SessionAuthentication enforces CSRF for unsafe requests.
 - Anonymous and authenticated API throttles are enabled as an initial per-process abuse-control layer.
+- Company and branch membership models now enforce owner/admin/manager/cashier/viewer scopes in the development-only organization APIs. Company creation grants the creator owner membership; non-members cannot enumerate or access a company's branches.
+- Company and branch membership relationships have composite tenant foreign keys; branch managers can manage assigned-branch warehouses, while cashier/viewer memberships are read-only.
 - Password minimum length is set to 12 characters, with Django similarity/common/numeric validators.
 - Session cookies are HttpOnly and SameSite=Lax; CSRF cookies are HttpOnly and SameSite=Lax. Secure-cookie, HTTPS redirect, proxy HTTPS trust and HSTS are configurable for a TLS-terminated deployment.
 - The Docker configuration separates the PostgreSQL bootstrap administrator from the Django application login. The app role is explicitly created as NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION and NOBYPASSRLS.
@@ -113,8 +115,8 @@ Do not enable HSTS or trust forwarded headers based on an unverified proxy setup
 
 1. **Identity lifecycle:** authentication is enforced for DRF endpoints, but account provisioning, MFA, recovery, session revocation, and staff onboarding/offboarding are not implemented.
 2. **Authorization:** authenticated access is not sufficient authorization. Roles, company membership, branch-level access, and per-action permissions must be implemented and tested before enabling business APIs outside development.
-3. **Tenant isolation:** database constraints provide company-scoped relational integrity, but PostgreSQL Row-Level Security policies and a trusted transaction-scoped tenant identity are not yet implemented. Do not treat composite foreign keys as row-visibility security.
-4. **API exposure:** company/branch/warehouse APIs remain explicitly development-only (`DEBUG=true`) pending identity and authorization implementation. Do not remove this gate just to make endpoints work.
+3. **Tenant isolation:** composite foreign keys and forced company-level RLS protect POS business tables. The `aht.current_company_id` context must be set only by trusted backend code after membership authorization; it is not an authentication credential.
+4. **API exposure:** organization APIs remain explicitly development-only (`DEBUG=true`) even though membership/branch authorization is implemented. Do not remove this gate until the full POS services, tenant-context integration, and release checks are complete.
 5. **Secrets management:** use deployment secret storage; do not place real credentials in Git, images, logs, or screenshots. Rotate any credential ever committed or shared.
 6. **Backups:** configure encrypted, off-host, automated backups, retention, restore drills, and restricted backup access. CI's synthetic backup/restore test is not a production backup plan.
 7. **Operations:** add centralized audit logging, alerting, dependency/container scanning, patch cadence, firewall restrictions, and incident/credential-rotation procedures.
@@ -129,8 +131,8 @@ Do not enable HSTS or trust forwarded headers based on an unverified proxy setup
 - [ ] PostgreSQL has no public port and firewall rules are verified.
 - [ ] HTTPS, secure cookies, CSRF trusted origins and HSTS are verified at the actual proxy.
 - [ ] Authentication, MFA and recovery flows are tested.
-- [ ] Role/company/branch authorization tests pass.
-- [ ] RLS tenant-isolation tests pass using the actual runtime role.
+- [x] Role/company/branch authorization tests pass for the development-only organization APIs (CI run #311).
+- [x] RLS tenant-isolation tests pass using the restricted application role (CI run #311).
 - [ ] Backup is encrypted, off-host and successfully restored in a drill.
 - [ ] Security scan and release acceptance pass.
 
@@ -148,7 +150,7 @@ All `pos_*` business tables now have RLS enabled and forced, including for the t
 
 The Django helper `core.tenant_context.company_scope(company_id)` sets the setting with `set_config(..., true)` inside `transaction.atomic()` and restores the prior value on exit. It is a low-level scope helper only. It must be called with a company ID obtained from a successful authenticated membership/authorization check; never trust a company ID directly from a request body, URL, header, or client-controlled setting.
 
-**Remaining security gate:** user authentication, company membership, branch-level grants, role/permission checks, MFA/recovery, and integration of the trusted company-scope helper into every business service/API are not yet implemented. Business APIs remain unavailable during migration. RLS is defense-in-depth, not a substitute for application authorization. The app database role can set a custom GUC, so application code must never expose arbitrary SQL or a client-controlled way to choose this value.
+**Remaining security gate:** Django session/Basic authentication and organization-level company/branch authorization are implemented and tested, but MFA, password recovery/verification, session revocation, and full user lifecycle controls remain open. The new company-scope helper must be integrated into every POS business service/API before those APIs are enabled. For pre-existing companies, explicitly bootstrap an owner after migration with `python manage.py bootstrap_company_owner --company-code CODE --username SUPERUSER`; the migration does not guess company ownership. RLS is defense-in-depth, not a substitute for application authorization. The app database role can set a custom GUC, so application code must never expose arbitrary SQL or a client-controlled way to choose this value.
 
 
 ## Repository protection
