@@ -464,8 +464,13 @@ CREATE INDEX IF NOT EXISTS ix_pos_kitchen_tickets_order_status ON pos_kitchen_ti
 CREATE OR REPLACE FUNCTION pos_assert_product_base_unit() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE target_company uuid; target_product uuid;
 BEGIN
- target_company := COALESCE(NEW.company_id, OLD.company_id);
- target_product := COALESCE(NEW.id, OLD.product_id);
+ IF TG_TABLE_NAME = 'pos_products' THEN
+  target_company := COALESCE(NEW.company_id, OLD.company_id);
+  target_product := COALESCE(NEW.id, OLD.id);
+ ELSE
+  target_company := COALESCE(NEW.company_id, OLD.company_id);
+  target_product := COALESCE(NEW.product_id, OLD.product_id);
+ END IF;
  IF EXISTS (SELECT 1 FROM pos_products p WHERE p.company_id=target_company AND p.id=target_product)
     AND (SELECT count(*) FROM pos_product_units u WHERE u.company_id=target_company AND u.product_id=target_product AND u.is_base) <> 1 THEN
    RAISE EXCEPTION 'Product % must have exactly one base unit mapping', target_product;
