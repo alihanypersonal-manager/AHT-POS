@@ -21,6 +21,8 @@ All schema scripts under `database/postgresql/` are PostgreSQL-native and are th
 
 ### Organization and configuration
 - Django core: Company, Branch, Warehouse.
+- `core_companymembership`: company/user membership with owner, admin, manager, cashier, and viewer roles.
+- `core_branchmembership`: branch-specific manager, cashier, and viewer access, with composite foreign keys enforcing company ownership.
 - `pos_company_settings`: negative-stock policy, tax rounding, tax calculation mode, credit-sale policy.
 - `pos_tax_profiles`: percentage, inclusive/exclusive mode, active lifecycle.
 - `pos_devices`, `pos_audit_logs`: terminal identity and audit events.
@@ -128,6 +130,6 @@ Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone an
 
 CI applies Django migrations, verifies that all business tables are initially empty, then tests a synthetic populated workload and verifies the PostgreSQL 16 schema, constraints, Django registration, and backend test suite. The CI workload seeds deterministic company/branch/warehouse/unit/product rows, generates 100,000 synthetic stock movements, runs `EXPLAIN (ANALYZE, BUFFERS)` for a product stock-card lookup, dumps the populated database, restores it into a separate database, and verifies the fixture company, product, and all 100,000 movements survived. This validates a repeatable synthetic workload and populated restore path; it is not a production-data rehearsal or a performance SLA. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
 
-The `aht.current_company_id` GUC is a transaction-local scope, not an authentication credential. Only trusted server code may set it after validating the user's company membership. Branch-level authorization, role permissions, MFA, and production release acceptance remain separate gates.
+The `aht.current_company_id` GUC is a transaction-local scope, not an authentication credential. Organization APIs use authenticated company memberships and branch grants; the initial company creator is assigned owner. Existing companies need an explicit owner bootstrap using `python manage.py bootstrap_company_owner --company-code CODE --username SUPERUSER`. Only trusted server code may set it after validating the user's company membership. Branch-level authorization, role permissions, MFA, and production release acceptance remain separate gates.
 
 Do not call the database production-ready until ORM mapping, full application integration, backup/restore, and release acceptance are complete.
