@@ -9,3 +9,7 @@ SELECT format('REVOKE CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \
 SELECT format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), :'app_user') \gexec
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 SELECT format('GRANT USAGE, CREATE ON SCHEMA public TO %I', :'app_user') \gexec
+
+-- Install required extensions with the bootstrap administrator before Django runs migrations.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
