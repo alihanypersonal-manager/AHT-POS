@@ -53,7 +53,7 @@ END $$;
 BEGIN;
 DO $$
 DECLARE
- ca uuid:=gen_random_uuid(); cb uuid:=gen_random_uuid(); ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid();
+ ca uuid:=gen_random_uuid(); cb uuid:=gen_random_uuid(); ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid(); bad_branch uuid:=gen_random_uuid();
  wa uuid:=gen_random_uuid(); wb uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); p uuid:=gen_random_uuid();
  cust uuid:=gen_random_uuid(); pm uuid:=gen_random_uuid(); inv1 uuid:=gen_random_uuid(); inv2 uuid:=gen_random_uuid();
  pay uuid:=gen_random_uuid(); acc1 uuid:=gen_random_uuid(); acc2 uuid:=gen_random_uuid(); period_id uuid:=gen_random_uuid();
@@ -64,7 +64,7 @@ BEGIN
  VALUES(ca,'CI-'||left(ca::text,8),'CI Company A','EGP','Africa/Cairo',true,now()),
        (cb,'CI-'||left(cb::text,8),'CI Company B','EGP','Africa/Cairo',true,now());
  INSERT INTO core_branch(id,company_id,code,name,is_active,created_at_utc)
- VALUES(ba,ca,'MAIN','Main',true,now()),(bb,cb,'MAIN','Main',true,now());
+ VALUES(ba,ca,'MAIN','Main',true,now()),(bb,cb,'MAIN','Main',true,now()),(bad_branch,ca,'ALT','Alt',true,now());
  INSERT INTO core_warehouse(id,company_id,branch_id,code,name,is_active)
  VALUES(wa,ca,ba,'WH','Warehouse A',true),(wb,cb,bb,'WH','Warehouse B',true);
 
@@ -75,6 +75,15 @@ BEGIN
  EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Cross-company warehouse/branch link was accepted'; END IF;
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_sales_invoices(id,company_id,branch_id,warehouse_id,document_no,business_date,currency_code,
+   subtotal,discount_total,tax_total,grand_total,idempotency_key)
+  VALUES(gen_random_uuid(),ca,bad_branch,wa,'CI-BAD-BRANCH-WH',current_date,'EGP',0,0,0,0,'CI-BAD-BRANCH-WH');
+ EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Sales invoice with warehouse from another branch was accepted'; END IF;
+
 
  INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active) VALUES(u,ca,'EA','Each',0,true);
  INSERT INTO pos_products(id,company_id,base_unit_id,sku,name,product_type,track_inventory,is_active)
