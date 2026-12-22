@@ -11,9 +11,9 @@
 3. `core.0003_orm_compatible_keys`: applies script 004 and adds surrogate keys where Django ORM requires a single-column primary key.
 4. `core.0004_query_indexes`: applies script 005 for query and foreign-key access paths.
 5. `backend/core/domain_models.py`: typed unmanaged Django ORM mappings for the physical POS tables; the SQL migrations remain the schema owner.
-5. `database/postgresql/verify_schema.sql`: validates table/constraint presence and executes transactional integrity tests.
+6. `database/postgresql/verify_schema.sql`: validates table/constraint presence and executes transactional integrity tests.
 
-All five schema scripts are PostgreSQL-native. Do not execute the legacy `database/migrations/*.sql` T-SQL files on PostgreSQL. They are behavioral reference material only.
+All schema scripts under `database/postgresql/` are PostgreSQL-native and are the only standalone SQL schema scripts retained in this repository.
 
 ## Domain inventory
 
@@ -105,15 +105,15 @@ Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone an
 
 ## Fresh empty database and populated backup/restore
 
-- See `docs/SQLSERVER-POSTGRESQL-MAPPING.md` for the verified legacy T-SQL table inventory, table-level target map, type conversion rules, ETL ordering, and rehearsal acceptance criteria.
-- The live Django runtime is PostgreSQL-only. Legacy SQL Server scripts are not runtime dependencies and remain historical references pending owner approval to remove them from the repository.
+- The live Django runtime and schema are PostgreSQL-only.
+- SQL Server migration scripts, catalog-capture utilities, and SQL Server-to-PostgreSQL mapping documents have been removed from this repository. No legacy SQL Server schema files are used by the build, migrations, or runtime.
 - `database/postgresql/verify_empty_database.sql` asserts that migrations create no business data. CI then seeds deterministic synthetic company, branch, warehouse, unit, product and product-unit records, generates a 100,000-row movement workload, and validates populated backup/restore.
 
 ## Explicitly deferred from the database-first gate
 
 - Django ORM models for every table and generated/verified Django migration state.
 - Authentication users, roles, permissions and branch access: phase 10 as approved. Audit actor fields are nullable until then.
-- Data import from the legacy SQL Server database.
+- Import from any external/legacy system: deferred unless an owner-approved source export and separate import specification are provided.
 - Backup/restore, point-in-time recovery and production performance tests.
 - Stored posting services for stock/cost/accounting; database constraints protect invariants, while Django services will perform atomic workflows with `transaction.atomic()` and row locks.
 
@@ -121,4 +121,4 @@ Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone an
 
 CI applies Django migrations, verifies that all business tables are initially empty, then tests a synthetic populated workload and verifies the PostgreSQL 16 schema, constraints, Django registration, and backend test suite. The CI workload seeds deterministic company/branch/warehouse/unit/product rows, generates 100,000 synthetic stock movements, runs `EXPLAIN (ANALYZE, BUFFERS)` for a product stock-card lookup, dumps the populated database, restores it into a separate database, and verifies the fixture company, product, and all 100,000 movements survived. This validates a repeatable synthetic workload and populated restore path; it is not a production-data rehearsal or a performance SLA. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
 
-Do not call the database production-ready until ORM mapping, full application integration, data conversion rehearsal, backup/restore, and release acceptance are complete.
+Do not call the database production-ready until ORM mapping, full application integration, backup/restore, and release acceptance are complete.
