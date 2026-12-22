@@ -640,12 +640,12 @@ CREATE TABLE IF NOT EXISTS pos_product_modifier_groups (
  FOREIGN KEY(company_id,product_id) REFERENCES pos_products(company_id,id) ON DELETE RESTRICT,
  FOREIGN KEY(company_id,modifier_group_id) REFERENCES pos_modifier_groups(company_id,id) ON DELETE RESTRICT
 );
-DO $
+DO $$
 BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='uq_pos_restaurant_order_line_company_id') THEN
   ALTER TABLE pos_restaurant_order_lines ADD CONSTRAINT uq_pos_restaurant_order_line_company_id UNIQUE(company_id,id);
  END IF;
-END $;
+END $$;
 CREATE TABLE IF NOT EXISTS pos_restaurant_order_line_modifiers (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL, order_line_id uuid NOT NULL,
  modifier_option_id uuid NOT NULL, quantity numeric(19,4) NOT NULL DEFAULT 1 CHECK(quantity>0),
