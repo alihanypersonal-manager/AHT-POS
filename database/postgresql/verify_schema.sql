@@ -24,6 +24,10 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='pos_product_modifier_groups' AND column_name='id') THEN
   RAISE EXCEPTION 'Product modifier group surrogate key is missing';
  END IF;
+ IF (SELECT count(*) FROM pg_indexes WHERE schemaname=current_schema() AND indexname IN (
+  'ix_pos_sales_invoices_branch_date','ix_pos_stock_movements_source_doc',
+  'ix_pos_cash_transactions_shift_date','ix_pos_sync_conflicts_open'
+ )) <> 4 THEN RAISE EXCEPTION 'Required POS query indexes are missing'; END IF;
  IF (SELECT count(*) FROM pg_constraint WHERE conname IN (
   'fk_core_warehouse_branch_tenant','fk_pos_stock_balance_warehouse_tenant',
   'fk_pos_sales_return_invoice_customer','fk_pos_payment_invoice_customer_tenant',
