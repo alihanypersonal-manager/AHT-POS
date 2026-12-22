@@ -2,7 +2,7 @@
 
 **Target database:** PostgreSQL 16  
 **Backend target:** Django 5 + Django REST Framework  
-**Status:** Physical business schema v1 and Django unmanaged domain mappings are implemented and pass CI. SQL Server source inventory and table-level conversion mapping are documented. Production data conversion and performance acceptance remain open gates; a populated synthetic backup/restore check is now part of CI.
+**Status:** PostgreSQL 16 is the sole runtime database engine on this branch. Migrations build the complete business schema without inserting business/master data. A CI check asserts all business tables are empty immediately after migration. Populated synthetic backup/restore and 100,000-row performance checks run afterward as isolated test fixtures.
 
 ## Migration order
 
@@ -103,11 +103,11 @@ All five schema scripts are PostgreSQL-native. Do not execute the legacy `databa
 
 Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone and business-date interpretation.
 
-## SQL Server conversion and populated backup/restore
+## Fresh empty database and populated backup/restore
 
 - See `docs/SQLSERVER-POSTGRESQL-MAPPING.md` for the verified legacy T-SQL table inventory, table-level target map, type conversion rules, ETL ordering, and rehearsal acceptance criteria.
-- The legacy SQL Server scripts are reference definitions, not proof of the deployed source database catalog. A production import still requires read-only access to the actual SQL Server catalog and a secured backup/dump.
-- CI seeds deterministic synthetic company, branch, warehouse, unit, product and product-unit records using `database/postgresql/backup_restore_fixture.sql`, dumps the populated PostgreSQL database, restores it into a separate database, and asserts the fixture company and product exist after restore. This is stronger than schema-only smoke testing but is not a rehearsal on production data.
+- The live Django runtime is PostgreSQL-only. Legacy SQL Server scripts are not runtime dependencies and remain historical references pending owner approval to remove them from the repository.
+- `database/postgresql/verify_empty_database.sql` asserts that migrations create no business data. CI then seeds deterministic synthetic company, branch, warehouse, unit, product and product-unit records, generates a 100,000-row movement workload, and validates populated backup/restore.
 
 ## Explicitly deferred from the database-first gate
 
@@ -119,6 +119,6 @@ Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone an
 
 ## Verification
 
-CI applies Django migrations and verifies the PostgreSQL 16 schema, constraints, Django registration, and backend test suite. The CI workload seeds deterministic company/branch/warehouse/unit/product rows, generates 100,000 synthetic stock movements, runs `EXPLAIN (ANALYZE, BUFFERS)` for a product stock-card lookup, dumps the populated database, restores it into a separate database, and verifies the fixture company, product, and all 100,000 movements survived. This validates a repeatable synthetic workload and populated restore path; it is not a production-data rehearsal or a performance SLA. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
+CI applies Django migrations, verifies that all business tables are initially empty, then tests a synthetic populated workload and verifies the PostgreSQL 16 schema, constraints, Django registration, and backend test suite. The CI workload seeds deterministic company/branch/warehouse/unit/product rows, generates 100,000 synthetic stock movements, runs `EXPLAIN (ANALYZE, BUFFERS)` for a product stock-card lookup, dumps the populated database, restores it into a separate database, and verifies the fixture company, product, and all 100,000 movements survived. This validates a repeatable synthetic workload and populated restore path; it is not a production-data rehearsal or a performance SLA. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
 
 Do not call the database production-ready until ORM mapping, full application integration, data conversion rehearsal, backup/restore, and release acceptance are complete.
