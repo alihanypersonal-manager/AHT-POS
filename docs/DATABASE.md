@@ -6,13 +6,13 @@
 
 ## Migration order
 
-1. Django organization migration: `backend/core/migrations/0001_initial.py` creates companies, branches, and warehouses.
-2. `database/postgresql/001_business_schema.sql` creates the POS business domains and tenant-aware keys.
-3. `database/postgresql/002_integrity_hardening.sql` adds composite tenant constraints and safe payment allocation.
-4. `database/postgresql/003_document_invariants.sql` adds posting, immutability, fiscal, stock, and return invariants.
-5. `database/postgresql/verify_schema.sql` validates the complete schema and executes transactional integrity tests.
+1. `core.0001_initial`: creates companies, branches, and warehouses.
+2. `core.0002_pos_business_schema`: applies PostgreSQL scripts 001–003 for all POS domains, tenant constraints, and document invariants.
+3. `core.0003_orm_compatible_keys`: applies script 004 and adds surrogate keys where Django ORM requires a single-column primary key.
+4. `backend/core/domain_models.py`: typed unmanaged Django ORM mappings for the physical POS tables; the SQL migrations remain the schema owner.
+5. `database/postgresql/verify_schema.sql`: validates table/constraint presence and executes transactional integrity tests.
 
-All scripts are PostgreSQL-native. Do not execute the legacy `database/migrations/*.sql` T-SQL files on PostgreSQL. They are behavioral reference material only.
+All four schema scripts are PostgreSQL-native. Do not execute the legacy `database/migrations/*.sql` T-SQL files on PostgreSQL. They are behavioral reference material only.
 
 ## Domain inventory
 
@@ -112,6 +112,6 @@ Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone an
 
 ## Verification
 
-CI runs a real PostgreSQL 16 service and applies all three schema scripts, then runs `verify_schema.sql`. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
+CI run #201 uses a real PostgreSQL 16 service, applies Django migrations 0001–0003 (which execute all four PostgreSQL schema scripts), runs `verify_schema.sql`, checks Django registration, and executes the backend test suite. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
 
 Do not call the database production-ready until ORM mapping, full application integration, data conversion rehearsal, backup/restore, and release acceptance are complete.
