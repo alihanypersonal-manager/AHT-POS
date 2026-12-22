@@ -6,7 +6,8 @@
 
 - PostgreSQL is not published on a host port. The database is reachable only on the private Docker bridge network.
 - Django no longer has an insecure production SECRET_KEY fallback. With `DEBUG=false`, startup fails unless a unique `DJANGO_SECRET_KEY` is supplied.
-- Django REST Framework now defaults to authenticated access. Session and Basic authentication are configured; SessionAuthentication enforces CSRF for unsafe requests.
+- Django REST Framework defaults to authenticated access and uses SessionAuthentication only; HTTP Basic authentication is disabled to avoid sending reusable passwords on every API request. SessionAuthentication enforces CSRF for unsafe requests.
+- Authenticated session lifecycle endpoints now expose the current user, current-session logout, and password change with current-password verification plus the configured Django password validators. Password changes rotate the current session auth hash so other sessions using the previous password are invalidated. These endpoints have automated tests added; the current branch CI result is still pending.
 - Anonymous and authenticated API throttles are enabled as an initial per-process abuse-control layer.
 - Company and branch membership models now enforce owner/admin/manager/cashier/viewer scopes in the development-only organization APIs. Company creation grants the creator owner membership; non-members cannot enumerate or access a company's branches.
 - Company and branch membership relationships have composite tenant foreign keys; branch managers can manage assigned-branch warehouses, while cashier/viewer memberships are read-only.
@@ -113,7 +114,7 @@ Do not enable HSTS or trust forwarded headers based on an unverified proxy setup
 
 ## Important remaining security gates — do not deploy real customer data yet
 
-1. **Identity lifecycle:** DRF Session/Basic authentication and password validation are configured. Account invitation/provisioning, MFA, password recovery, session revocation, and staff onboarding/offboarding workflows remain incomplete.
+1. **Identity lifecycle:** Session-only API authentication, current-user lookup, current-session logout, and password change are implemented. MFA, account invitation/provisioning, password recovery, administrative session revocation, lockout policy, and staff onboarding/offboarding workflows remain incomplete.
 2. **Authorization:** company memberships and branch grants with owner/admin/manager/cashier/viewer roles are implemented and tested for the development-only organization APIs. The same authorization checks and transaction-local tenant context must be integrated into every future POS business API; do not infer authorization from authentication alone.
 3. **Tenant isolation:** composite foreign keys and forced company-level RLS protect POS business tables. The `aht.current_company_id` context must be set only by trusted backend code after membership authorization; it is not an authentication credential.
 4. **API exposure:** organization APIs remain explicitly development-only (`DEBUG=true`) even though membership/branch authorization is implemented. Do not remove this gate until the full POS services, tenant-context integration, and release checks are complete.
@@ -130,7 +131,8 @@ Do not enable HSTS or trust forwarded headers based on an unverified proxy setup
 - [ ] App DB role is non-superuser and owns only required application objects.
 - [ ] PostgreSQL has no public port and firewall rules are verified.
 - [ ] HTTPS, secure cookies, CSRF trusted origins and HSTS are verified at the actual proxy.
-- [ ] Authentication, MFA and recovery flows are tested.
+- [ ] MFA, account recovery, lockout, and administrative session-revocation flows are implemented and tested.
+- [ ] Session-only authentication, logout, and password-change tests pass in CI.
 - [x] Role/company/branch authorization tests pass for the development-only organization APIs (CI run #311).
 - [x] RLS tenant-isolation tests pass using the restricted application role (CI run #311).
 - [ ] Backup is encrypted, off-host and successfully restored in a drill.
@@ -150,7 +152,7 @@ All `pos_*` business tables now have RLS enabled and forced, including for the t
 
 The Django helper `core.tenant_context.company_scope(company_id)` sets the setting with `set_config(..., true)` inside `transaction.atomic()` and restores the prior value on exit. It is a low-level scope helper only. It must be called with a company ID obtained from a successful authenticated membership/authorization check; never trust a company ID directly from a request body, URL, header, or client-controlled setting.
 
-**Remaining security gate:** Django session/Basic authentication and organization-level company/branch authorization are implemented and tested, but MFA, password recovery/verification, session revocation, and full user lifecycle controls remain open. The new company-scope helper must be integrated into every POS business service/API before those APIs are enabled. For pre-existing companies, explicitly bootstrap an owner after migration with `python manage.py bootstrap_company_owner --company-code CODE --username SUPERUSER`; the migration does not guess company ownership. RLS is defense-in-depth, not a substitute for application authorization. The app database role can set a custom GUC, so application code must never expose arbitrary SQL or a client-controlled way to choose this value.
+**Remaining security gate:** Django session-only authentication, current-session logout, password change, and organization-level company/branch authorization are implemented in code; the newly added session tests must pass CI. MFA, password recovery/verification, administrative session revocation, and full user lifecycle controls remain open. The new company-scope helper must be integrated into every POS business service/API before those APIs are enabled. For pre-existing companies, explicitly bootstrap an owner after migration with `python manage.py bootstrap_company_owner --company-code CODE --username SUPERUSER`; the migration does not guess company ownership. RLS is defense-in-depth, not a substitute for application authorization. The app database role can set a custom GUC, so application code must never expose arbitrary SQL or a client-controlled way to choose this value.
 
 
 ## Repository protection
