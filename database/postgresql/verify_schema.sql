@@ -21,15 +21,21 @@ BEGIN
  IF (SELECT count(*) FROM pg_constraint WHERE conname IN (
   'fk_core_warehouse_branch_tenant','fk_pos_stock_balance_warehouse_tenant',
   'fk_pos_sales_return_invoice_customer','fk_pos_payment_invoice_customer_tenant',
-  'ex_pos_fiscal_period_no_overlap'
- )) <> 5 THEN RAISE EXCEPTION 'Required tenant or fiscal constraints are missing'; END IF;
+  'ex_pos_fiscal_period_no_overlap','fk_pos_stock_count_warehouse_tenant',
+  'fk_pos_cash_transaction_shift_branch','fk_pos_restaurant_order_table_branch'
+ )) <> 8 THEN RAISE EXCEPTION 'Required tenant or fiscal constraints are missing'; END IF;
 END $$;
 
--- Verify tenant-safe organization references and exactly-one-base-unit invariant.
+-- Transactional smoke tests for tenant isolation, base units, allocations, journals and immutability.
 BEGIN;
 DO $$
-DECLARE ca uuid:=gen_random_uuid(); cb uuid:=gen_random_uuid(); ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid();
+DECLARE
+ ca uuid:=gen_random_uuid(); cb uuid:=gen_random_uuid(); ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid();
  wa uuid:=gen_random_uuid(); wb uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); p uuid:=gen_random_uuid();
+ cust uuid:=gen_random_uuid(); pm uuid:=gen_random_uuid(); inv1 uuid:=gen_random_uuid(); inv2 uuid:=gen_random_uuid();
+ pay uuid:=gen_random_uuid(); acc1 uuid:=gen_random_uuid(); acc2 uuid:=gen_random_uuid(); period_id uuid:=gen_random_uuid();
+ je uuid:=gen_random_uuid(); bad_je uuid:=gen_random_uuid(); blocked boolean;
+ movement uuid:=gen_random_uuid();
 BEGIN
  INSERT INTO core_company(id,code,name,currency_code,time_zone_id,is_active,created_at_utc)
  VALUES(ca,'CI-'||left(ca::text,8),'CI Company A','EGP','Africa/Cairo',true,now()),
@@ -39,18 +45,79 @@ BEGIN
  INSERT INTO core_warehouse(id,company_id,branch_id,code,name,is_active)
  VALUES(wa,ca,ba,'WH','Warehouse A',true),(wb,cb,bb,'WH','Warehouse B',true);
 
+ blocked:=false;
  BEGIN
   INSERT INTO core_warehouse(id,company_id,branch_id,code,name,is_active)
   VALUES(gen_random_uuid(),ca,bb,'BAD','Cross tenant',true);
-  RAISE EXCEPTION 'Cross-company warehouse/branch link was unexpectedly accepted';
- EXCEPTION WHEN foreign_key_violation THEN NULL;
+ EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
  END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Cross-company warehouse/branch link was accepted'; END IF;
 
  INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active) VALUES(u,ca,'EA','Each',0,true);
  INSERT INTO pos_products(id,company_id,base_unit_id,sku,name,product_type,track_inventory,is_active)
  VALUES(p,ca,u,'CI-'||left(p::text,8),'CI Product',1,true,true);
  INSERT INTO pos_product_units(id,company_id,product_id,unit_id,conversion_to_base,is_base,is_active)
  VALUES(gen_random_uuid(),ca,p,u,1,true,true);
+
+ INSERT INTO pos_customers(id,company_id,code,name,is_active) VALUES(cust,ca,'WALKIN','Walk-in',true);
+ INSERT INTO pos_payment_methods(id,company_id,code,name,is_cash,is_active) VALUES(pm,ca,'CASH','Cash',true,true);
+ INSERT INTO pos_sales_invoices(id,company_id,branch_id,warehouse_id,customer_id,document_no,business_date,currency_code,
+  subtotal,discount_total,tax_total,grand_total,idempotency_key)
+ VALUES(inv1,ca,ba,wa,cust,'CI-INV-1',current_date,'EGP',100,0,0,100,'CI-INV-1'),
+       (inv2,ca,ba,wa,cust,'CI-INV-2',current_date,'EGP',100,0,0,100,'CI-INV-2');
+ INSERT INTO pos_payments(id,company_id,branch_id,customer_id,payment_method_id,method_code_snapshot,method_name_snapshot,
+  is_cash_snapshot,amount,direction,idempotency_key)
+ VALUES(pay,ca,ba,cust,pm,'CASH','Cash',true,100,1,'CI-PAY-1');
+ INSERT INTO pos_payment_allocations(id,company_id,payment_id,sales_invoice_id,amount,customer_id)
+ VALUES(gen_random_uuid(),ca,pay,inv1,70,cust);
+
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_payment_allocations(id,company_id,payment_id,sales_invoice_id,amount,customer_id)
+  VALUES(gen_random_uuid(),ca,pay,inv2,40,cust);
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Over-allocation of customer payment was accepted'; END IF;
+
+ INSERT INTO pos_accounts(id,company_id,code,name,account_type,is_posting,is_active)
+ VALUES(acc1,ca,'1000','Cash',1,true,true),(acc2,ca,'4000','Sales',4,true,true);
+ INSERT INTO pos_fiscal_periods(id,company_id,code,starts_on,ends_on,status)
+ VALUES(period_id,ca,'FY-CI',current_date-10,current_date+10,0);
+ INSERT INTO pos_journal_entries(id,company_id,branch_id,fiscal_period_id,entry_no,entry_date,status)
+ VALUES(je,ca,ba,period_id,'CI-JE-1',current_date,0);
+ INSERT INTO pos_journal_entry_lines(id,company_id,journal_entry_id,account_id,line_number,debit,credit)
+ VALUES(gen_random_uuid(),ca,je,acc1,1,100,0),(gen_random_uuid(),ca,je,acc2,2,0,100);
+ UPDATE pos_journal_entries SET status=1,posted_at=now() WHERE company_id=ca AND id=je;
  SET CONSTRAINTS ALL IMMEDIATE;
+
+ INSERT INTO pos_journal_entries(id,company_id,branch_id,fiscal_period_id,entry_no,entry_date,status)
+ VALUES(bad_je,ca,ba,period_id,'CI-JE-BAD',current_date,0);
+ INSERT INTO pos_journal_entry_lines(id,company_id,journal_entry_id,account_id,line_number,debit,credit)
+ VALUES(gen_random_uuid(),ca,bad_je,acc1,1,50,0);
+ blocked:=false;
+ BEGIN
+  UPDATE pos_journal_entries SET status=1,posted_at=now() WHERE company_id=ca AND id=bad_je;
+  SET CONSTRAINTS ALL IMMEDIATE;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Unbalanced journal entry was posted'; END IF;
+ SET CONSTRAINTS ALL DEFERRED;
+
+ INSERT INTO pos_stock_movements(id,company_id,branch_id,warehouse_id,product_id,movement_type,quantity_delta,
+  unit_cost,occurred_at,idempotency_key)
+ VALUES(movement,ca,ba,wa,p,1,1,5,now(),'CI-MOVE-1');
+ blocked:=false;
+ BEGIN
+  UPDATE pos_stock_movements SET quantity_delta=2 WHERE id=movement;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Stock movement history was mutable'; END IF;
+
+ blocked:=false;
+ BEGIN
+  UPDATE pos_sales_invoices SET notes='tampered' WHERE id=inv1;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Posted sales invoice mutation was accepted'; END IF;
 END $$;
 ROLLBACK;
