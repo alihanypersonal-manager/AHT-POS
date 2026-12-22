@@ -13,7 +13,7 @@
 - [x] Add tenant-scoped composite keys, branch/warehouse ownership constraints, and uniqueness rules.
 - [x] Add PostgreSQL query and foreign-key indexes through Django migration `core.0004_query_indexes` (CI run #211).
 - [x] Add posting/immutability, weighted-average balance policy guard, payment allocation limits, return quantity limits, fiscal-period and journal balancing invariants.
-- [x] Add v4 database hardening migration for payment branch ownership, branch/warehouse consistency, product base-unit matching, immutable posted lines, quantity conversion reconciliation, recipe unit validity, and related SQL acceptance tests (pending CI verification on this branch).
+- [ ] Verify v4 database hardening migration and expanded SQL acceptance tests in CI.
 - [x] Apply complete PostgreSQL schema through Django migrations and pass database integrity verification in CI run #201.
 - [x] Expand integrity verification for return quantity limits, negative-stock policy, allocation caps, journal balancing, and posted-document immutability (CI run #205, 10 backend tests passed).
 - [x] Add typed unmanaged Django ORM mappings for all PostgreSQL business tables and verify every mapping resolves to a real table (CI run #205).
