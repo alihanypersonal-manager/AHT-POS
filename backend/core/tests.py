@@ -177,7 +177,16 @@ class OrganizationApiTests(TestCase):
             {"code": "DENIED", "name": "Viewer Cannot Create"},
             content_type="application/json",
         ).status_code, 403)
-        self.assertEqual(self.client.get(f"/api/companies").json(), [])
+        visible_companies = self.client.get("/api/companies").json()
+        self.assertEqual([row["id"] for row in visible_companies], [company_id])
+
+        outsider = User.objects.create_user(username="company-outsider", password="Strong-Outsider-Password-2026!")
+        self.client.force_login(outsider)
+        self.assertEqual(self.client.get("/api/companies").json(), [])
+        self.assertEqual(
+            self.client.get(f"/api/companies/{company_id}/branches").status_code,
+            404,
+        )
 
     def test_duplicate_company_code_returns_conflict(self):
         payload = {
