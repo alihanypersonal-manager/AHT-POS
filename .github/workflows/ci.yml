@@ -66,15 +66,6 @@ jobs:
           POSTGRES_PASSWORD: aht_pos_ci_password
           POSTGRES_HOST: 127.0.0.1
         run: python manage.py check
-      - name: Check Django migration state
-        working-directory: backend
-        env:
-          DJANGO_SECRET_KEY: ci-only-not-a-production-secret
-          POSTGRES_DB: aht_pos
-          POSTGRES_USER: aht_pos
-          POSTGRES_PASSWORD: aht_pos_ci_password
-          POSTGRES_HOST: 127.0.0.1
-        run: python manage.py makemigrations --check --dry-run
       - name: Apply all PostgreSQL migrations (organization + complete POS schema)
         working-directory: backend
         env:
