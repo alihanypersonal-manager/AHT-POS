@@ -397,3 +397,86 @@ CREATE INDEX IF NOT EXISTS ix_pos_payments_customer_date ON pos_payments(company
 CREATE INDEX IF NOT EXISTS ix_pos_journal_entry_date ON pos_journal_entries(company_id,entry_date DESC,status);
 CREATE INDEX IF NOT EXISTS ix_pos_restaurant_orders_branch_status ON pos_restaurant_orders(company_id,branch_id,status,opened_at DESC);
 CREATE INDEX IF NOT EXISTS ix_pos_sync_pending ON pos_sync_operations(company_id,status,received_at);
+
+-- Tenant-safe composite references back to the Django organization tables.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_core_branch_company_id ON core_branch(company_id,id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_core_warehouse_company_id ON core_warehouse(company_id,id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_core_warehouse_company_branch_id ON core_warehouse(company_id,branch_id,id);
+
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_stock_balance_warehouse_tenant') THEN
+  ALTER TABLE pos_stock_balances ADD CONSTRAINT fk_pos_stock_balance_warehouse_tenant
+   FOREIGN KEY(company_id,warehouse_id) REFERENCES core_warehouse(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_stock_document_branch_tenant') THEN
+  ALTER TABLE pos_stock_documents ADD CONSTRAINT fk_pos_stock_document_branch_tenant
+   FOREIGN KEY(company_id,branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_stock_document_warehouse_tenant') THEN
+  ALTER TABLE pos_stock_documents ADD CONSTRAINT fk_pos_stock_document_warehouse_tenant
+   FOREIGN KEY(company_id,branch_id,warehouse_id) REFERENCES core_warehouse(company_id,branch_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_purchase_invoice_branch_tenant') THEN
+  ALTER TABLE pos_purchase_invoices ADD CONSTRAINT fk_pos_purchase_invoice_branch_tenant
+   FOREIGN KEY(company_id,branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_purchase_invoice_warehouse_tenant') THEN
+  ALTER TABLE pos_purchase_invoices ADD CONSTRAINT fk_pos_purchase_invoice_warehouse_tenant
+   FOREIGN KEY(company_id,branch_id,warehouse_id) REFERENCES core_warehouse(company_id,branch_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_purchase_return_branch_tenant') THEN
+  ALTER TABLE pos_purchase_returns ADD CONSTRAINT fk_pos_purchase_return_branch_tenant
+   FOREIGN KEY(company_id,branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_purchase_return_warehouse_tenant') THEN
+  ALTER TABLE pos_purchase_returns ADD CONSTRAINT fk_pos_purchase_return_warehouse_tenant
+   FOREIGN KEY(company_id,branch_id,warehouse_id) REFERENCES core_warehouse(company_id,branch_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_sales_invoice_branch_tenant') THEN
+  ALTER TABLE pos_sales_invoices ADD CONSTRAINT fk_pos_sales_invoice_branch_tenant
+   FOREIGN KEY(company_id,branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_sales_invoice_warehouse_tenant') THEN
+  ALTER TABLE pos_sales_invoices ADD CONSTRAINT fk_pos_sales_invoice_warehouse_tenant
+   FOREIGN KEY(company_id,branch_id,warehouse_id) REFERENCES core_warehouse(company_id,branch_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_sales_return_branch_tenant') THEN
+  ALTER TABLE pos_sales_returns ADD CONSTRAINT fk_pos_sales_return_branch_tenant
+   FOREIGN KEY(company_id,branch_id) REFERENCES core_branch(company_id,id) ON DELETE RESTRICT;
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='fk_pos_sales_return_warehouse_tenant') THEN
+  ALTER TABLE pos_sales_returns ADD CONSTRAINT fk_pos_sales_return_warehouse_tenant
+   FOREIGN KEY(company_id,branch_id,warehouse_id) REFERENCES core_warehouse(company_id,branch_id,id) ON DELETE RESTRICT;
+ END IF;
+END $$;
+
+-- Indexes used by daily cashier, stock ledger, supplier/customer statements and reporting.
+CREATE INDEX IF NOT EXISTS ix_pos_stock_documents_warehouse_date ON pos_stock_documents(company_id,warehouse_id,business_date DESC,status);
+CREATE INDEX IF NOT EXISTS ix_pos_stock_counts_warehouse_status ON pos_stock_counts(company_id,warehouse_id,status);
+CREATE INDEX IF NOT EXISTS ix_pos_purchase_return_supplier_date ON pos_purchase_returns(company_id,supplier_id,business_date DESC,status);
+CREATE INDEX IF NOT EXISTS ix_pos_sales_return_invoice ON pos_sales_returns(company_id,sales_invoice_id,status);
+CREATE INDEX IF NOT EXISTS ix_pos_sales_return_line_original ON pos_sales_return_lines(company_id,sales_invoice_line_id);
+CREATE INDEX IF NOT EXISTS ix_pos_cash_shifts_register_status ON pos_cash_shifts(company_id,register_id,status);
+CREATE INDEX IF NOT EXISTS ix_pos_kitchen_tickets_order_status ON pos_kitchen_tickets(company_id,order_id,status);
+
+-- A product must have exactly one base product-unit mapping at transaction commit.
+CREATE OR REPLACE FUNCTION pos_assert_product_base_unit() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE target_company uuid; target_product uuid;
+BEGIN
+ target_company := COALESCE(NEW.company_id, OLD.company_id);
+ target_product := COALESCE(NEW.id, OLD.product_id);
+ IF EXISTS (SELECT 1 FROM pos_products p WHERE p.company_id=target_company AND p.id=target_product)
+    AND (SELECT count(*) FROM pos_product_units u WHERE u.company_id=target_company AND u.product_id=target_product AND u.is_base) <> 1 THEN
+   RAISE EXCEPTION 'Product % must have exactly one base unit mapping', target_product;
+ END IF;
+ RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS trg_pos_product_base_unit_from_product ON pos_products;
+CREATE CONSTRAINT TRIGGER trg_pos_product_base_unit_from_product
+ AFTER INSERT OR UPDATE ON pos_products DEFERRABLE INITIALLY DEFERRED
+ FOR EACH ROW EXECUTE FUNCTION pos_assert_product_base_unit();
+DROP TRIGGER IF EXISTS trg_pos_product_base_unit_from_unit ON pos_product_units;
+CREATE CONSTRAINT TRIGGER trg_pos_product_base_unit_from_unit
+ AFTER INSERT OR UPDATE OR DELETE ON pos_product_units DEFERRABLE INITIALLY DEFERRED
+ FOR EACH ROW EXECUTE FUNCTION pos_assert_product_base_unit();
