@@ -92,6 +92,10 @@ jobs:
         env:
           PGPASSWORD: aht_pos_ci_password
         run: psql -h 127.0.0.1 -U aht_pos -d aht_pos -v ON_ERROR_STOP=1 -f database/postgresql/backup_restore_fixture.sql
+      - name: Run 100,000-row inventory performance benchmark
+        env:
+          PGPASSWORD: aht_pos_ci_password
+        run: psql -h 127.0.0.1 -U aht_pos -d aht_pos -v ON_ERROR_STOP=1 -f database/postgresql/performance_benchmark.sql
       - name: Verify PostgreSQL populated backup and restore
         run: |
           docker run --rm --network host -e PGPASSWORD=aht_pos_ci_password -v /tmp:/backup postgres:16-alpine sh -ec '
@@ -104,6 +108,8 @@ jobs:
             test "$restored_fixture" -eq 1
             restored_org=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM core_company WHERE name='''Backup Restore Fixture'''")
             test "$restored_org" -eq 1
+            restored_movements=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM pos_stock_movements WHERE idempotency_key LIKE '''PERF-FIXTURE-%'''")
+            test "$restored_movements" -eq 100000
             dropdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
           '
       - name: Run Django tests
