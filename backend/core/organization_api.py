@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -6,8 +7,15 @@ from rest_framework.response import Response
 from .models import Branch, Company, Warehouse
 from .serializers import BranchSerializer, CompanySerializer, WarehouseSerializer
 
+def _development_only():
+    if not settings.DEBUG:
+        return Response({"detail": "Business APIs are disabled outside isolated development."}, status=status.HTTP_404_NOT_FOUND)
+    return None
+
 @api_view(["GET", "POST"])
 def companies(request):
+    blocked = _development_only()
+    if blocked: return blocked
     if request.method == "GET":
         return Response(CompanySerializer(Company.objects.all(), many=True).data)
     serializer = CompanySerializer(data=request.data)
@@ -20,6 +28,8 @@ def companies(request):
 
 @api_view(["PUT", "DELETE"])
 def company_detail(request, company_id):
+    blocked = _development_only()
+    if blocked: return blocked
     company = get_object_or_404(Company, pk=company_id)
     if request.method == "DELETE":
         with transaction.atomic():
@@ -38,6 +48,8 @@ def company_detail(request, company_id):
 
 @api_view(["GET", "POST"])
 def branches(request, company_id):
+    blocked = _development_only()
+    if blocked: return blocked
     company = get_object_or_404(Company, pk=company_id, is_active=True)
     if request.method == "GET":
         return Response(BranchSerializer(Branch.objects.filter(company=company), many=True).data)
@@ -51,6 +63,8 @@ def branches(request, company_id):
 
 @api_view(["PUT", "DELETE"])
 def branch_detail(request, company_id, branch_id):
+    blocked = _development_only()
+    if blocked: return blocked
     branch = get_object_or_404(Branch, pk=branch_id, company_id=company_id)
     if request.method == "DELETE":
         with transaction.atomic():
@@ -68,6 +82,8 @@ def branch_detail(request, company_id, branch_id):
 
 @api_view(["GET", "POST"])
 def warehouses(request, company_id, branch_id):
+    blocked = _development_only()
+    if blocked: return blocked
     branch = get_object_or_404(Branch, pk=branch_id, company_id=company_id, company__is_active=True, is_active=True)
     if request.method == "GET":
         qs = Warehouse.objects.filter(company_id=company_id, branch=branch)
@@ -82,6 +98,8 @@ def warehouses(request, company_id, branch_id):
 
 @api_view(["PUT", "DELETE"])
 def warehouse_detail(request, company_id, branch_id, warehouse_id):
+    blocked = _development_only()
+    if blocked: return blocked
     warehouse = get_object_or_404(Warehouse, pk=warehouse_id, company_id=company_id, branch_id=branch_id)
     if request.method == "DELETE":
         warehouse.is_active = False
