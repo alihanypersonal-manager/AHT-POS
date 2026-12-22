@@ -1,6 +1,6 @@
 -- CI schema acceptance checks for AHT POS PostgreSQL.
 DO $$
-DECLARE missing text[];
+DECLARE missing text[]; pos_table_count integer; rls_table_count integer; rls_policy_count integer;
 BEGIN
  SELECT array_agg(t) INTO missing
  FROM unnest(ARRAY[
@@ -46,6 +46,21 @@ BEGIN
  IF (SELECT count(*) FROM pg_trigger
      WHERE tgname='trg_pos_line_immutable_v4' AND NOT tgisinternal) <> 8 THEN
   RAISE EXCEPTION 'Posted-line immutability triggers are incomplete';
+ END IF;
+ SELECT count(*) INTO pos_table_count FROM pg_class c
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname=current_schema() AND c.relkind='r' AND c.relname LIKE 'pos\_%' ESCAPE '\\';
+ SELECT count(*) INTO rls_table_count FROM pg_class c
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname=current_schema() AND c.relkind='r' AND c.relname LIKE 'pos\_%' ESCAPE '\\'
+    AND c.relrowsecurity AND c.relforcerowsecurity;
+ SELECT count(*) INTO rls_policy_count FROM pg_policy p
+  JOIN pg_class c ON c.oid=p.polrelid
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname=current_schema() AND c.relname LIKE 'pos\_%' ESCAPE '\\'
+    AND p.polname='aht_company_isolation_v1';
+ IF pos_table_count=0 OR rls_table_count<>pos_table_count OR rls_policy_count<>pos_table_count THEN
+  RAISE EXCEPTION 'Company RLS is not enabled and forced on every POS table';
  END IF;
 END $$;
 
@@ -272,5 +287,33 @@ BEGIN
  EXCEPTION WHEN raise_exception THEN blocked:=true;
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Posted sales invoice mutation was accepted'; END IF;
-END $$;
+END $;
+
+-- Verify RLS using the restricted application role (including FORCE for table owners).
+SET LOCAL ROLE aht_pos_app;
+DO $
+DECLARE company_a uuid; company_b uuid; visible_count integer; blocked boolean;
+BEGIN
+ SELECT id INTO company_a FROM core_company WHERE name='CI Company A';
+ SELECT id INTO company_b FROM core_company WHERE name='CI Company B';
+
+ PERFORM set_config('aht.current_company_id','',true);
+ SELECT count(*) INTO visible_count FROM pos_products;
+ IF visible_count<>0 THEN RAISE EXCEPTION 'POS rows are visible without a company context'; END IF;
+
+ PERFORM set_config('aht.current_company_id',company_a::text,true);
+ SELECT count(*) INTO visible_count FROM pos_products WHERE company_id=company_a;
+ IF visible_count<>1 THEN RAISE EXCEPTION 'Company A cannot read its own POS product'; END IF;
+ SELECT count(*) INTO visible_count FROM pos_products WHERE company_id=company_b;
+ IF visible_count<>0 THEN RAISE EXCEPTION 'Company A can read Company B POS data'; END IF;
+
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active)
+  VALUES(gen_random_uuid(),company_b,'RLS-BLOCK','RLS blocked',0,true);
+ EXCEPTION WHEN insufficient_privilege THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'RLS allowed a cross-company POS insert'; END IF;
+END $;
+RESET ROLE;
 ROLLBACK;
