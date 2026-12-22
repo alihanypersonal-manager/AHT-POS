@@ -133,3 +133,10 @@ Do not enable HSTS or trust forwarded headers based on an unverified proxy setup
 - [ ] RLS tenant-isolation tests pass using the actual runtime role.
 - [ ] Backup is encrypted, off-host and successfully restored in a drill.
 - [ ] Security scan and release acceptance pass.
+
+
+## Database integrity hardening (migration 0005 / SQL 006)
+
+The migration adds company/branch/warehouse foreign keys for payment and warehouse-bound documents, company-scoped sales device references, a deferred composite FK and deferred invariant for the product base-unit mapping, and BEFORE triggers that prevent inserts/updates/deletes/moves of lines belonging to posted documents (and submitted/approved stock counts). It also reconciles base quantities to quantity × conversion snapshot at four decimal places, validates non-negative monetary/tax snapshots, and validates recipe ingredient units against active product-specific units.
+
+These constraints are defense-in-depth, not a replacement for application authorization or RLS. They do not make the current migration branch production-ready. Existing populated databases must be backed up and audited for violations before applying migration 0005; the migration intentionally fails rather than silently accepting inconsistent historical rows. The migration is automatically applied only to a fresh database by Django migrations.
