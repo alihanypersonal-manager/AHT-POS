@@ -62,6 +62,11 @@ BEGIN
  IF pos_table_count=0 OR rls_table_count<>pos_table_count OR rls_policy_count<>pos_table_count THEN
   RAISE EXCEPTION 'Company RLS is not enabled and forced on every POS table';
  END IF;
+ IF (SELECT count(*) FROM pg_constraint WHERE conname IN (
+  'fk_core_branchmembership_company_member','fk_core_branchmembership_company_branch'
+ )) <> 2 THEN
+  RAISE EXCEPTION 'Company and branch membership tenant foreign keys are missing';
+ END IF;
 END $$;
 
 -- Transactional smoke tests for tenant isolation, base units, allocations, journals and immutability.
