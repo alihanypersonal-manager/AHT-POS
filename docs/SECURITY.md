@@ -1,0 +1,86 @@
+# AHT POS — Database and Application Security Baseline
+
+**Scope:** PostgreSQL 16 + Django deployment on the `migration/django-postgresql` branch. This document records implemented safeguards and the remaining production security gate. It is not a claim that the system is already production-secure.
+
+## Implemented in this branch
+
+- PostgreSQL is not published on a host port. The database is reachable only on the private Docker bridge network.
+- Django no longer has an insecure production SECRET_KEY fallback. With `DEBUG=false`, startup fails unless a unique `DJANGO_SECRET_KEY` is supplied.
+- Django REST Framework now defaults to authenticated access. Session and Basic authentication are configured; SessionAuthentication enforces CSRF for unsafe requests.
+- Anonymous and authenticated API throttles are enabled as an initial per-process abuse-control layer.
+- Password minimum length is set to 12 characters, with Django similarity/common/numeric validators.
+- Session cookies are HttpOnly and SameSite=Lax; CSRF cookies are HttpOnly and SameSite=Lax. Secure-cookie, HTTPS redirect, proxy HTTPS trust and HSTS are configurable for a TLS-terminated deployment.
+- The Docker configuration separates the PostgreSQL bootstrap administrator from the Django application login. The app role is explicitly created as NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION and NOBYPASSRLS.
+- The app database role is granted only CONNECT on the database and USAGE/CREATE on the application schema. It is not granted superuser or database/role administration.
+- The PostgreSQL service has no published host port. Only the frontend publishes its HTTP port.
+
+## Fresh installation
+
+1. Copy `.env.example` to the deployment root's `.env`; never commit `.env`.
+2. Generate three different secrets: administrator database password, application database password, and Django SECRET_KEY. Use a cryptographically secure password/secret generator; do not reuse credentials.
+3. Set `DJANGO_DEBUG=false`, exact `DJANGO_ALLOWED_HOSTS`, and the TLS-related variables according to the actual reverse-proxy topology.
+4. Start PostgreSQL first. On a brand-new data volume, the official PostgreSQL entrypoint runs `deployment/postgres-init/01-create-app-role.sql` and creates the restricted app role.
+5. Start the backend and frontend. Django connects using `POSTGRES_APP_USER` and `POSTGRES_APP_PASSWORD`, never the bootstrap administrator.
+
+## Existing PostgreSQL volume — mandatory migration before backend restart
+
+The init script in `docker-entrypoint-initdb.d` runs only when PostgreSQL initializes an empty data directory. It does **not** run automatically for an existing volume.
+
+1. Take a verified database backup and keep it outside the Docker volume.
+2. Start only the existing database service.
+3. Execute the mounted role-creation script using the current bootstrap administrator:
+   `docker compose -f deployment/docker-compose.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01-create-app-role.sql'`
+4. Existing tables and sequences may still be owned by the old bootstrap role. Before switching Django to the restricted login, review ownership with the queries below. If Django must run future schema migrations, transfer ownership of application objects to the app role during a maintenance window after a verified backup. Do not blindly transfer extension/system objects.
+5. Verify the role attributes and ownership. Then restart/rebuild the backend and verify health, migrations and application tests.
+
+Role verification (run as PostgreSQL administrator):
+
+```sql
+SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls
+FROM pg_roles
+WHERE rolname IN ('aht_pos_admin', 'aht_pos_app');
+
+SELECT schemaname, tablename, tableowner
+FROM pg_tables
+WHERE schemaname = 'public'
+ORDER BY tablename;
+```
+
+The app role must show all five privilege flags as false. The app role must own the application tables if it is expected to apply future Django schema migrations. Never give the app role superuser privileges to work around ownership errors.
+
+## TLS / internet exposure
+
+The bundled Nginx container listens on HTTP port 80 and the host publishes `AHT_HTTP_PORT` (default 8080). This is suitable only for local/LAN development behind a trusted network. Do not expose this port directly to the public internet.
+
+For production, terminate TLS at a trusted reverse proxy/load balancer and:
+- route only HTTPS traffic to the application;
+- set `DJANGO_COOKIE_SECURE=true`, `DJANGO_TRUST_PROXY_SSL=true`, and `DJANGO_SECURE_SSL_REDIRECT=true` only when the proxy reliably sets and sanitizes `X-Forwarded-Proto`;
+- set `DJANGO_CSRF_TRUSTED_ORIGINS` to exact HTTPS origins;
+- set `DJANGO_ALLOWED_HOSTS` to exact hostnames, not wildcards;
+- after HTTPS is verified, set `DJANGO_HSTS_SECONDS=31536000` only when every subdomain is HTTPS-ready and the domain owner intends HSTS preload behavior.
+Do not enable HSTS or trust forwarded headers based on an unverified proxy setup.
+
+## Important remaining security gates — do not deploy real customer data yet
+
+1. **Identity lifecycle:** authentication is enforced for DRF endpoints, but account provisioning, MFA, recovery, session revocation, and staff onboarding/offboarding are not implemented.
+2. **Authorization:** authenticated access is not sufficient authorization. Roles, company membership, branch-level access, and per-action permissions must be implemented and tested before enabling business APIs outside development.
+3. **Tenant isolation:** database constraints provide company-scoped relational integrity, but PostgreSQL Row-Level Security policies and a trusted transaction-scoped tenant identity are not yet implemented. Do not treat composite foreign keys as row-visibility security.
+4. **API exposure:** company/branch/warehouse APIs remain explicitly development-only (`DEBUG=true`) pending identity and authorization implementation. Do not remove this gate just to make endpoints work.
+5. **Secrets management:** use deployment secret storage; do not place real credentials in Git, images, logs, or screenshots. Rotate any credential ever committed or shared.
+6. **Backups:** configure encrypted, off-host, automated backups, retention, restore drills, and restricted backup access. CI's synthetic backup/restore test is not a production backup plan.
+7. **Operations:** add centralized audit logging, alerting, dependency/container scanning, patch cadence, firewall restrictions, and incident/credential-rotation procedures.
+8. **Abuse protection:** the configured DRF throttles are process-local defaults, not a distributed WAF or DDoS control. Add shared cache-backed limits and edge protection before scaling.
+9. **Database transport:** the current Docker bridge is private to the host. If PostgreSQL moves to a separate server, require TLS certificate verification and firewall allowlisting.
+
+## Security acceptance checklist
+
+- [ ] Unique production secrets stored outside Git.
+- [ ] Bootstrap admin credential is not used by Django.
+- [ ] App DB role is non-superuser and owns only required application objects.
+- [ ] PostgreSQL has no public port and firewall rules are verified.
+- [ ] HTTPS, secure cookies, CSRF trusted origins and HSTS are verified at the actual proxy.
+- [ ] Authentication, MFA and recovery flows are tested.
+- [ ] Role/company/branch authorization tests pass.
+- [ ] RLS tenant-isolation tests pass using the actual runtime role.
+- [ ] Backup is encrypted, off-host and successfully restored in a drill.
+- [ ] Security scan and release acceptance pass.
