@@ -113,8 +113,8 @@ Do not enable HSTS or trust forwarded headers based on an unverified proxy setup
 
 ## Important remaining security gates — do not deploy real customer data yet
 
-1. **Identity lifecycle:** authentication is enforced for DRF endpoints, but account provisioning, MFA, recovery, session revocation, and staff onboarding/offboarding are not implemented.
-2. **Authorization:** authenticated access is not sufficient authorization. Roles, company membership, branch-level access, and per-action permissions must be implemented and tested before enabling business APIs outside development.
+1. **Identity lifecycle:** DRF Session/Basic authentication and password validation are configured. Account invitation/provisioning, MFA, password recovery, session revocation, and staff onboarding/offboarding workflows remain incomplete.
+2. **Authorization:** company memberships and branch grants with owner/admin/manager/cashier/viewer roles are implemented and tested for the development-only organization APIs. The same authorization checks and transaction-local tenant context must be integrated into every future POS business API; do not infer authorization from authentication alone.
 3. **Tenant isolation:** composite foreign keys and forced company-level RLS protect POS business tables. The `aht.current_company_id` context must be set only by trusted backend code after membership authorization; it is not an authentication credential.
 4. **API exposure:** organization APIs remain explicitly development-only (`DEBUG=true`) even though membership/branch authorization is implemented. Do not remove this gate until the full POS services, tenant-context integration, and release checks are complete.
 5. **Secrets management:** use deployment secret storage; do not place real credentials in Git, images, logs, or screenshots. Rotate any credential ever committed or shared.
