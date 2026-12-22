@@ -704,38 +704,38 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION pos_reject_posted_line_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE parent_status smallint; parent_id uuid; parent_company uuid; parent_column text;
+DECLARE parent_status smallint; parent_id uuid; parent_company uuid;
 BEGIN
  parent_company:=CASE WHEN TG_OP='DELETE' THEN OLD.company_id ELSE NEW.company_id END;
- parent_column:=CASE TG_TABLE_NAME
-  WHEN 'pos_stock_document_lines' THEN 'stock_document_id'
-  WHEN 'pos_stock_transfer_lines' THEN 'transfer_id'
-  WHEN 'pos_purchase_invoice_lines' THEN 'invoice_id'
-  WHEN 'pos_purchase_return_lines' THEN 'purchase_return_id'
-  WHEN 'pos_sales_invoice_lines' THEN 'invoice_id'
-  WHEN 'pos_sales_return_lines' THEN 'sales_return_id'
-  WHEN 'pos_journal_entry_lines' THEN 'journal_entry_id'
-  ELSE NULL END;
- IF parent_column IS NULL THEN RAISE EXCEPTION 'Unsupported posted-line table %',TG_TABLE_NAME; END IF;
- IF TG_OP='DELETE' THEN
-  EXECUTE format('SELECT %I FROM (SELECT ($1).*) AS old_row',parent_column) INTO parent_id USING OLD;
- ELSE
-  EXECUTE format('SELECT %I FROM (SELECT ($1).*) AS new_row',parent_column) INTO parent_id USING NEW;
- END IF;
  IF TG_TABLE_NAME='pos_stock_document_lines' THEN
+  parent_id:=CASE WHEN TG_OP='DELETE' THEN OLD.stock_document_id ELSE NEW.stock_document_id END;
   SELECT status INTO parent_status FROM pos_stock_documents WHERE company_id=parent_company AND id=parent_id;
  ELSIF TG_TABLE_NAME='pos_stock_transfer_lines' THEN
+  parent_id:=CASE WHEN TG_OP='DELETE' THEN OLD.transfer_id ELSE NEW.transfer_id END;
   SELECT status INTO parent_status FROM pos_stock_transfers WHERE company_id=parent_company AND id=parent_id;
  ELSIF TG_TABLE_NAME='pos_purchase_invoice_lines' THEN
+  parent_id:=CASE WHEN TG_OP='DELETE' THEN OLD.invoice_id ELSE NEW.invoice_id END;
   SELECT status INTO parent_status FROM pos_purchase_invoices WHERE company_id=parent_company AND id=parent_id;
  ELSIF TG_TABLE_NAME='pos_purchase_return_lines' THEN
+  parent_id:=CASE WHEN TG_OP='DELETE' THEN OLD.purchase_return_id ELSE NEW.purchase_return_id END;
   SELECT status INTO parent_status FROM pos_purchase_returns WHERE company_id=parent_company AND id=parent_id;
  ELSIF TG_TABLE_NAME='pos_sales_invoice_lines' THEN
+  parent_id:=CASE WHEN TG_OP='DELETE' THEN OLD.invoice_id ELSE NEW.invoice_id END;
   SELECT status INTO parent_status FROM pos_sales_invoices WHERE company_id=parent_company AND id=parent_id;
  ELSIF TG_TABLE_NAME='pos_sales_return_lines' THEN
+  parent_id:=CASE WHEN TG_OP='DELETE' THEN OLD.sales_return_id ELSE NEW.sales_return_id END;
   SELECT status INTO parent_status FROM pos_sales_returns WHERE company_id=parent_company AND id=parent_id;
  ELSIF TG_TABLE_NAME='pos_journal_entry_lines' THEN
+  parent_id:=CASE WHEN TG_OP='DELETE' THEN OLD.journal_entry_id ELSE NEW.journal_entry_id END;
   SELECT status INTO parent_status FROM pos_journal_entries WHERE company_id=parent_company AND id=parent_id;
+ ELSIF TG_TABLE_NAME='pos_stock_count_lines' THEN
+  parent_id:=CASE WHEN TG_OP='DELETE' THEN OLD.stock_count_id ELSE NEW.stock_count_id END;
+  SELECT status INTO parent_status FROM pos_stock_counts WHERE company_id=parent_company AND id=parent_id;
+  IF parent_status IN(1,2) THEN RAISE EXCEPTION 'Submitted or approved stock count lines are immutable'; END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+ ELSE
+  RAISE EXCEPTION 'Unsupported posted-line table %',TG_TABLE_NAME;
  END IF;
  IF parent_status=1 THEN RAISE EXCEPTION 'Lines of a posted document are immutable'; END IF;
  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
