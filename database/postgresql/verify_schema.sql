@@ -24,7 +24,7 @@ BEGIN
   'ex_pos_fiscal_period_no_overlap','fk_pos_stock_count_warehouse_tenant',
   'fk_pos_cash_transaction_shift_branch','fk_pos_restaurant_order_table_branch',
   'ck_pos_sales_invoice_status_posted','ck_pos_payment_status_posted','ex_pos_fiscal_period_no_overlap'
- )) <> 8 THEN RAISE EXCEPTION 'Required tenant or fiscal constraints are missing'; END IF;
+ )) <> 10 THEN RAISE EXCEPTION 'Required tenant or fiscal constraints are missing'; END IF;
 END $$;
 
 -- Transactional smoke tests for tenant isolation, base units, allocations, journals and immutability.
