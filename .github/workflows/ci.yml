@@ -88,7 +88,11 @@ jobs:
           POSTGRES_PASSWORD: aht_pos_ci_password
           POSTGRES_HOST: 127.0.0.1
         run: python manage.py migrate --noinput
-      - name: Verify PostgreSQL backup and restore
+      - name: Seed deterministic populated backup fixture
+        env:
+          PGPASSWORD: aht_pos_ci_password
+        run: psql -h 127.0.0.1 -U aht_pos -d aht_pos -v ON_ERROR_STOP=1 -f database/postgresql/backup_restore_fixture.sql
+      - name: Verify PostgreSQL populated backup and restore
         run: |
           docker run --rm --network host -e PGPASSWORD=aht_pos_ci_password -v /tmp:/backup postgres:16-alpine sh -ec '
             pg_dump -h 127.0.0.1 -U aht_pos -d aht_pos -Fc -f /backup/aht_pos_ci.dump
@@ -96,6 +100,10 @@ jobs:
             pg_restore --no-owner --no-privileges -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check /backup/aht_pos_ci.dump
             restored_tables=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema=current_schema() AND left(table_name,4)=chr(112)||chr(111)||chr(115)||chr(95)")
             test "$restored_tables" -ge 50
+            restored_fixture=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM pos_products WHERE name='''Backup Restore Product'''")
+            test "$restored_fixture" -eq 1
+            restored_org=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM core_company WHERE name='''Backup Restore Fixture'''")
+            test "$restored_org" -eq 1
             dropdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
           '
       - name: Run Django tests
