@@ -112,6 +112,6 @@ Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone an
 
 ## Verification
 
-CI run #201 uses a real PostgreSQL 16 service, applies Django migrations 0001–0003 (which execute all four PostgreSQL schema scripts), runs `verify_schema.sql`, checks Django registration, and executes the backend test suite. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
+CI run #205 (10 backend tests) uses a real PostgreSQL 16 service, applies Django migrations 0001–0003 (which execute all four PostgreSQL schema scripts), runs `verify_schema.sql`, checks Django registration, and executes the backend test suite. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
 
 Do not call the database production-ready until ORM mapping, full application integration, data conversion rehearsal, backup/restore, and release acceptance are complete.
