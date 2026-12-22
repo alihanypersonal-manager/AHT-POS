@@ -10,10 +10,11 @@
 2. `core.0002_pos_business_schema`: applies PostgreSQL scripts 001–003 for all POS domains, tenant constraints, and document invariants.
 3. `core.0003_orm_compatible_keys`: applies script 004 and adds surrogate keys where Django ORM requires a single-column primary key.
 4. `core.0004_query_indexes`: applies script 005 for query and foreign-key access paths.
-5. `backend/core/domain_models.py`: typed unmanaged Django ORM mappings for the physical POS tables; the SQL migrations remain the schema owner.
+5. `core.0005_integrity_hardening`: applies script 006 for missing branch/warehouse ownership, base-unit consistency, posted-line immutability, quantity reconciliation, and recipe-unit validation.
+6. `backend/core/domain_models.py`: typed unmanaged Django ORM mappings for the physical POS tables; the SQL migrations remain the schema owner.
 6. `database/postgresql/verify_schema.sql`: validates table/constraint presence and executes transactional integrity tests.
 
-All schema scripts under `database/postgresql/` are PostgreSQL-native and are the only standalone SQL schema scripts retained in this repository.
+All schema scripts under `database/postgresql/` are PostgreSQL-native and are the only standalone SQL schema scripts retained in this repository. Each numbered schema script is mirrored byte-for-byte under `backend/core/migrations/sql/` and is applied by its corresponding Django migration.
 
 ## Domain inventory
 
@@ -86,6 +87,10 @@ All schema scripts under `database/postgresql/` are PostgreSQL-native and are th
 13. Sales/purchase returns cannot exceed the original invoice-line quantity when posted.
 14. Two open shifts cannot use the same cash register simultaneously; a table cannot have multiple active dine-in orders.
 15. Idempotency keys prevent duplicate receipts, invoices, stock documents and synchronization operations in their defined company/device scope.
+16. Payments and warehouse-bound business documents must reference a branch and warehouse belonging to the same company and branch.
+17. A product's declared base unit must be its single base product-unit mapping; converted base quantities must reconcile to quantity × conversion snapshot at four decimal places.
+18. Submitted/approved stock-count lines and posted document lines reject inserts, updates, deletes, and moves between parents.
+19. Recipe ingredient units must be active product-specific units; sales invoice device references are company-scoped.
 
 ## Numeric and date conventions
 
