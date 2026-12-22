@@ -1,4 +1,5 @@
 from django.test import TestCase, override_settings
+from django.contrib.auth import get_user_model
 
 class HealthEndpointTests(TestCase):
     def test_liveness(self):
@@ -18,6 +19,15 @@ class HealthEndpointTests(TestCase):
 
 @override_settings(DEBUG=True)
 class OrganizationApiTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(username="security-test", password="Strong-Test-Password-2026!")
+        self.client.force_login(user)
+
+    def test_organization_api_rejects_anonymous_requests(self):
+        self.client.logout()
+        response = self.client.get("/api/companies")
+        self.assertEqual(response.status_code, 403)
+
     def test_company_branch_warehouse_flow_and_tenant_scope(self):
         response = self.client.post("/api/companies", {
             "code": "AHT", "name": "AHT Test", "currencyCode": "EGP",
