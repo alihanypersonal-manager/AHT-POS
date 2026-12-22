@@ -27,7 +27,8 @@
 - [ ] Identify and explicitly authorize retirement/deletion of any existing SQL Server database instance; no database host or destructive target has been identified.
 - [ ] Review benchmark execution plan/latency from successful CI and establish a representative production-scale acceptance threshold.
 - [ ] Complete production backup/restore, regression and release acceptance.
-- [ ] Implement authenticated company membership, branch-level authorization, role permissions, and integrate `core.tenant_context.company_scope()` into every business service/API; do not expose business APIs before this gate.
+- [x] Implement authenticated company membership, branch-level grants, role checks, and authorization tests for the development-only organization APIs (CI run #311).
+- [ ] Integrate `core.tenant_context.company_scope()` into every POS business service/API as those services are ported; do not expose business APIs before this gate.
 - [ ] Implement MFA, recovery, session revocation, and production secrets management.
 
 
