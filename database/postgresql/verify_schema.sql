@@ -58,7 +58,7 @@ DECLARE
  cust uuid:=gen_random_uuid(); pm uuid:=gen_random_uuid(); inv1 uuid:=gen_random_uuid(); inv2 uuid:=gen_random_uuid();
  pay uuid:=gen_random_uuid(); acc1 uuid:=gen_random_uuid(); acc2 uuid:=gen_random_uuid(); period_id uuid:=gen_random_uuid();
  je uuid:=gen_random_uuid(); bad_je uuid:=gen_random_uuid(); blocked boolean;
- movement uuid:=gen_random_uuid(); sale_line uuid:=gen_random_uuid(); ret1 uuid:=gen_random_uuid(); ret2 uuid:=gen_random_uuid(); bad_unit uuid;
+ movement uuid:=gen_random_uuid(); sale_line uuid:=gen_random_uuid(); ret1 uuid:=gen_random_uuid(); ret2 uuid:=gen_random_uuid(); bad_unit uuid; bad_unit2 uuid; device_b uuid; recipe_id uuid;
 BEGIN
  INSERT INTO core_company(id,code,name,currency_code,time_zone_id,is_active,created_at_utc)
  VALUES(ca,'CI-'||left(ca::text,8),'CI Company A','EGP','Africa/Cairo',true,now()),
@@ -67,6 +67,9 @@ BEGIN
  VALUES(ba,ca,'MAIN','Main',true,now()),(bb,cb,'MAIN','Main',true,now()),(bad_branch,ca,'ALT','Alt',true,now());
  INSERT INTO core_warehouse(id,company_id,branch_id,code,name,is_active)
  VALUES(wa,ca,ba,'WH','Warehouse A',true),(wb,cb,bb,'WH','Warehouse B',true);
+ INSERT INTO pos_devices(id,company_id,branch_id,device_code,device_name,is_active)
+ VALUES(device_b,cb,bb,'CI-DEVICE-B','Company B device',true);
+
 
  blocked:=false;
  BEGIN
@@ -83,6 +86,15 @@ BEGIN
  EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Sales invoice with warehouse from another branch was accepted'; END IF;
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_sales_invoices(id,company_id,branch_id,warehouse_id,device_id,document_no,business_date,currency_code,
+   subtotal,discount_total,tax_total,grand_total,idempotency_key)
+  VALUES(gen_random_uuid(),ca,ba,wa,device_b,'CI-CROSS-COMPANY-DEVICE',current_date,'EGP',0,0,0,0,'CI-CROSS-COMPANY-DEVICE');
+ EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Sales invoice with another company device was accepted'; END IF;
+
 
 
  INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active) VALUES(u,ca,'EA','Each',0,true);
@@ -171,6 +183,18 @@ BEGIN
  END;
  SET CONSTRAINTS ALL DEFERRED;
  IF NOT blocked THEN RAISE EXCEPTION 'Mismatched product base unit was accepted'; END IF;
+ INSERT INTO pos_recipes(id,company_id,product_id,version,yield_quantity,is_active)
+ VALUES(gen_random_uuid(),ca,p,1,1,true) RETURNING id INTO recipe_id;
+ INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active)
+ VALUES(gen_random_uuid(),ca,'PACK','Pack',0,true) RETURNING id INTO bad_unit2;
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_recipe_lines(id,company_id,recipe_id,ingredient_product_id,quantity,unit_id)
+  VALUES(gen_random_uuid(),ca,recipe_id,p,1,bad_unit2);
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Recipe accepted a unit not configured for its ingredient product'; END IF;
+
 
 
  INSERT INTO pos_sales_returns(id,company_id,branch_id,warehouse_id,sales_invoice_id,customer_id,document_no,business_date,
