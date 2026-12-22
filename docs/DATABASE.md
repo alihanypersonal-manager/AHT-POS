@@ -2,7 +2,7 @@
 
 **Target database:** PostgreSQL 16  
 **Backend target:** Django 5 + Django REST Framework  
-**Status:** Physical business schema v1 is implemented in PostgreSQL scripts and passes CI. Django ORM mapping, production data conversion, backup/restore rehearsal, and performance acceptance remain separate gates.
+**Status:** Physical business schema v1 and Django unmanaged domain mappings are implemented and pass CI. SQL Server source inventory and table-level conversion mapping are documented. Production data conversion and performance acceptance remain open gates; a populated synthetic backup/restore check is now part of CI.
 
 ## Migration order
 
@@ -103,6 +103,12 @@ All five schema scripts are PostgreSQL-native. Do not execute the legacy `databa
 
 Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone and business-date interpretation.
 
+## SQL Server conversion and populated backup/restore
+
+- See `docs/SQLSERVER-POSTGRESQL-MAPPING.md` for the verified legacy T-SQL table inventory, table-level target map, type conversion rules, ETL ordering, and rehearsal acceptance criteria.
+- The legacy SQL Server scripts are reference definitions, not proof of the deployed source database catalog. A production import still requires read-only access to the actual SQL Server catalog and a secured backup/dump.
+- CI seeds deterministic synthetic company, branch, warehouse, unit, product and product-unit records using `database/postgresql/backup_restore_fixture.sql`, dumps the populated PostgreSQL database, restores it into a separate database, and asserts the fixture company and product exist after restore. This is stronger than schema-only smoke testing but is not a rehearsal on production data.
+
 ## Explicitly deferred from the database-first gate
 
 - Django ORM models for every table and generated/verified Django migration state.
@@ -113,6 +119,6 @@ Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone an
 
 ## Verification
 
-CI run #218 uses a real PostgreSQL 16 service, applies Django migrations 0001–0003 (which execute all four PostgreSQL schema scripts), runs `verify_schema.sql`, verifies repeat migrations, performs a PostgreSQL 16 schema backup/restore smoke test, checks Django registration, and executes the backend test suite (10 tests). The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
+CI applies Django migrations and verifies the PostgreSQL 16 schema, constraints, Django registration, and backend test suite. The populated backup/restore job seeds deterministic synthetic business rows, dumps the database, restores it into a separate database, and checks that the fixture company and product survived. This validates restore mechanics with data, not production data volume or production SQL Server content. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
 
 Do not call the database production-ready until ORM mapping, full application integration, data conversion rehearsal, backup/restore, and release acceptance are complete.
