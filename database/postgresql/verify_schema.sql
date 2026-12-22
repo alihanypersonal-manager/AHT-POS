@@ -35,6 +35,18 @@ BEGIN
   'fk_pos_cash_transaction_shift_branch','fk_pos_restaurant_order_table_branch',
   'ck_pos_sales_invoice_status_posted','ck_pos_payment_status_posted','ex_pos_fiscal_period_no_overlap'
  )) <> 10 THEN RAISE EXCEPTION 'Required tenant or fiscal constraints are missing'; END IF;
+ IF (SELECT count(*) FROM pg_constraint WHERE conname IN (
+  'fk_pos_payments_branch_tenant_v4','fk_pos_stock_document_branch_warehouse_v4',
+  'fk_pos_purchase_invoice_branch_warehouse_v4','fk_pos_purchase_return_branch_warehouse_v4',
+  'fk_pos_sales_invoice_branch_warehouse_v4','fk_pos_sales_return_branch_warehouse_v4',
+  'fk_pos_sales_invoice_device_tenant_v4','fk_pos_product_base_unit_mapping_v4',
+  'ck_pos_sales_line_values_v4','ck_pos_purchase_line_values_v4',
+  'ck_pos_sales_return_line_values_v4','ck_pos_purchase_return_line_values_v4'
+ )) <> 12 THEN RAISE EXCEPTION 'Required v4 integrity constraints are missing'; END IF;
+ IF (SELECT count(*) FROM pg_trigger
+     WHERE tgname='trg_pos_line_immutable_v4' AND NOT tgisinternal) <> 8 THEN
+  RAISE EXCEPTION 'Posted-line immutability triggers are incomplete';
+ END IF;
 END $$;
 
 -- Transactional smoke tests for tenant isolation, base units, allocations, journals and immutability.
@@ -95,6 +107,66 @@ BEGIN
   cogs_unit_cost_snapshot,cogs_amount,description_snapshot)
  VALUES(sale_line,ca,inv1,1,p,u,2,1,2,50,0,0,false,0,100,100,5,10,'CI Product');
  UPDATE pos_sales_invoices SET status=1,posted_at=now() WHERE company_id=ca AND id=inv1;
+ -- Posted invoice lines cannot be edited, deleted, inserted, or moved to another document.
+ blocked:=false;
+ BEGIN
+  UPDATE pos_sales_invoice_lines SET description_snapshot='tampered' WHERE company_id=ca AND id=sale_line;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Posted sales invoice line mutation was accepted'; END IF;
+ blocked:=false;
+ BEGIN
+  DELETE FROM pos_sales_invoice_lines WHERE company_id=ca AND id=sale_line;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Posted sales invoice line deletion was accepted'; END IF;
+ blocked:=false;
+ BEGIN
+  UPDATE pos_sales_invoice_lines SET invoice_id=inv2 WHERE company_id=ca AND id=sale_line;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Moving a line out of a posted invoice was accepted'; END IF;
+
+ -- A mismatched quantity conversion must be rejected.
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_sales_invoice_lines(id,company_id,invoice_id,line_number,product_id,unit_id,quantity,
+   conversion_snapshot,base_quantity,unit_price,discount_amount,tax_rate_snapshot,tax_inclusive_snapshot,
+   tax_amount,line_net,line_total,cogs_unit_cost_snapshot,cogs_amount,description_snapshot)
+  VALUES(gen_random_uuid(),ca,inv2,1,p,u,2,1,3,50,0,0,false,0,100,100,5,10,'Bad conversion');
+ EXCEPTION WHEN check_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Mismatched base quantity was accepted'; END IF;
+
+ -- A payment cannot be attached to a branch owned by another company.
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_payments(id,company_id,branch_id,payment_method_id,method_code_snapshot,method_name_snapshot,
+   is_cash_snapshot,amount,direction,idempotency_key)
+  VALUES(gen_random_uuid(),ca,bb,pm,'CASH','Cash',true,1,1,'CI-CROSS-BRANCH-PAY');
+ EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Cross-company payment branch was accepted'; END IF;
+
+ -- A product cannot declare a non-base product unit as its base unit.
+ INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active)
+ VALUES(gen_random_uuid(),ca,'BOX','Box',0,true);
+ DECLARE
+  bad_unit uuid;
+ BEGIN
+  SELECT id INTO bad_unit FROM pos_units WHERE company_id=ca AND code='BOX';
+  INSERT INTO pos_product_units(id,company_id,product_id,unit_id,conversion_to_base,is_base,is_active)
+  VALUES(gen_random_uuid(),ca,p,bad_unit,2,false,true);
+  blocked:=false;
+  BEGIN
+   UPDATE pos_products SET base_unit_id=bad_unit WHERE company_id=ca AND id=p;
+   SET CONSTRAINTS ALL IMMEDIATE;
+  EXCEPTION WHEN foreign_key_violation OR raise_exception THEN blocked:=true;
+  END;
+  SET CONSTRAINTS ALL DEFERRED;
+  IF NOT blocked THEN RAISE EXCEPTION 'Mismatched product base unit was accepted'; END IF;
+ END;
+
 
  INSERT INTO pos_sales_returns(id,company_id,branch_id,warehouse_id,sales_invoice_id,customer_id,document_no,business_date,
   status,subtotal,discount_total,tax_total,grand_total,idempotency_key)
