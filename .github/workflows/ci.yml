@@ -62,17 +62,23 @@ jobs:
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-production-secret
           POSTGRES_DB: aht_pos
-          POSTGRES_USER: aht_pos
-          POSTGRES_PASSWORD: aht_pos_ci_password
+          POSTGRES_USER: aht_pos_app
+          POSTGRES_PASSWORD: aht_pos_ci_app_password
           POSTGRES_HOST: 127.0.0.1
         run: python manage.py check
+      - name: Create restricted PostgreSQL application role
+        env:
+          PGPASSWORD: aht_pos_ci_password
+          POSTGRES_APP_USER: aht_pos_app
+          POSTGRES_APP_PASSWORD: aht_pos_ci_app_password
+        run: psql -h 127.0.0.1 -U aht_pos -d aht_pos -v ON_ERROR_STOP=1 -f deployment/postgres-init/01-create-app-role.sql
       - name: Apply all PostgreSQL migrations (organization + complete POS schema)
         working-directory: backend
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-production-secret
           POSTGRES_DB: aht_pos
-          POSTGRES_USER: aht_pos
-          POSTGRES_PASSWORD: aht_pos_ci_password
+          POSTGRES_USER: aht_pos_app
+          POSTGRES_PASSWORD: aht_pos_ci_app_password
           POSTGRES_HOST: 127.0.0.1
         run: python manage.py migrate --noinput
       - name: Verify POS PostgreSQL business schema
@@ -84,8 +90,8 @@ jobs:
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-production-secret
           POSTGRES_DB: aht_pos
-          POSTGRES_USER: aht_pos
-          POSTGRES_PASSWORD: aht_pos_ci_password
+          POSTGRES_USER: aht_pos_app
+          POSTGRES_PASSWORD: aht_pos_ci_app_password
           POSTGRES_HOST: 127.0.0.1
         run: python manage.py migrate --noinput
       - name: Seed deterministic populated backup fixture
@@ -117,7 +123,7 @@ jobs:
         env:
           DJANGO_SECRET_KEY: ci-only-not-a-production-secret
           POSTGRES_DB: aht_pos
-          POSTGRES_USER: aht_pos
-          POSTGRES_PASSWORD: aht_pos_ci_password
+          POSTGRES_USER: aht_pos_app
+          POSTGRES_PASSWORD: aht_pos_ci_app_password
           POSTGRES_HOST: 127.0.0.1
         run: python manage.py test
