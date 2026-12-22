@@ -89,15 +89,15 @@ jobs:
           POSTGRES_HOST: 127.0.0.1
         run: python manage.py migrate --noinput
       - name: Verify PostgreSQL backup and restore
-        env:
-          PGPASSWORD: aht_pos_ci_password
         run: |
-          pg_dump -h 127.0.0.1 -U aht_pos -d aht_pos -Fc -f /tmp/aht_pos_ci.dump
-          createdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
-          pg_restore --no-owner --no-privileges -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check /tmp/aht_pos_ci.dump
-          restored_tables=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name LIKE 'pos_%'")
-          test "$restored_tables" -ge 50
-          dropdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
+          docker run --rm --network host -e PGPASSWORD=aht_pos_ci_password -v /tmp:/backup postgres:16-alpine sh -ec '
+            pg_dump -h 127.0.0.1 -U aht_pos -d aht_pos -Fc -f /backup/aht_pos_ci.dump
+            createdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
+            pg_restore --no-owner --no-privileges -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check /backup/aht_pos_ci.dump
+            restored_tables=$(psql -h 127.0.0.1 -U aht_pos -d aht_pos_restore_check -Atc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name LIKE 'pos_%'")
+            test "$restored_tables" -ge 50
+            dropdb -h 127.0.0.1 -U aht_pos aht_pos_restore_check
+          '
       - name: Run Django tests
         working-directory: backend
         env:
