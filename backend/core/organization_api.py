@@ -18,6 +18,9 @@ def companies(request):
     if blocked: return blocked
     if request.method == "GET":
         return Response(CompanySerializer(Company.objects.all(), many=True).data)
+    code = str(request.data.get("code", "")).strip().upper()
+    if code and Company.objects.filter(code=code).exists():
+        return Response({"error": "يوجد بالفعل كود شركة مطابق."}, status=status.HTTP_409_CONFLICT)
     serializer = CompanySerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     try:
