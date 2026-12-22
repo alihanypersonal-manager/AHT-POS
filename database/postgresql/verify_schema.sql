@@ -49,15 +49,15 @@ BEGIN
  END IF;
  SELECT count(*) INTO pos_table_count FROM pg_class c
   JOIN pg_namespace n ON n.oid=c.relnamespace
-  WHERE n.nspname=current_schema() AND c.relkind='r' AND c.relname LIKE 'pos\_%' ESCAPE '\\';
+  WHERE n.nspname=current_schema() AND c.relkind='r' AND left(c.relname,4)='pos_';
  SELECT count(*) INTO rls_table_count FROM pg_class c
   JOIN pg_namespace n ON n.oid=c.relnamespace
-  WHERE n.nspname=current_schema() AND c.relkind='r' AND c.relname LIKE 'pos\_%' ESCAPE '\\'
+  WHERE n.nspname=current_schema() AND c.relkind='r' AND left(c.relname,4)='pos_'
     AND c.relrowsecurity AND c.relforcerowsecurity;
  SELECT count(*) INTO rls_policy_count FROM pg_policy p
   JOIN pg_class c ON c.oid=p.polrelid
   JOIN pg_namespace n ON n.oid=c.relnamespace
-  WHERE n.nspname=current_schema() AND c.relname LIKE 'pos\_%' ESCAPE '\\'
+  WHERE n.nspname=current_schema() AND left(c.relname,4)='pos_'
     AND p.polname='aht_company_isolation_v1';
  IF pos_table_count=0 OR rls_table_count<>pos_table_count OR rls_policy_count<>pos_table_count THEN
   RAISE EXCEPTION 'Company RLS is not enabled and forced on every POS table';
