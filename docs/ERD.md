@@ -1,7 +1,7 @@
 # AHT POS — PostgreSQL Entity Relationship Overview
 
 **Database:** PostgreSQL 16  
-**Schema scripts:** Django migrations `core.0002_pos_business_schema` and `core.0003_orm_compatible_keys` bundle PostgreSQL scripts 001–004  
+**Schema scripts:** Django migrations `core.0002_pos_business_schema` through `core.0004_query_indexes` bundle PostgreSQL scripts 001–005  
 **Status:** Physical schema v1. See [DATABASE.md](DATABASE.md) for table inventory, constraints and deferred gates.
 
 ## Entity relationship diagram
