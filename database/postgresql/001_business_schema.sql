@@ -578,3 +578,173 @@ BEGIN
    FOREIGN KEY(company_id,device_id) REFERENCES pos_devices(company_id,id) ON DELETE RESTRICT;
  END IF;
 END $$;
+
+-- Company-level operational policies and price lists.
+CREATE TABLE IF NOT EXISTS pos_company_settings (
+ company_id uuid PRIMARY KEY REFERENCES core_company(id) ON DELETE RESTRICT,
+ allow_negative_stock boolean NOT NULL DEFAULT false,
+ default_tax_rounding smallint NOT NULL DEFAULT 2 CHECK(default_tax_rounding BETWEEN 0 AND 4),
+ tax_calculation_mode smallint NOT NULL DEFAULT 1 CHECK(tax_calculation_mode IN(1,2)),
+ require_customer_for_credit_sale boolean NOT NULL DEFAULT true,
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pos_price_lists (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL REFERENCES core_company(id) ON DELETE RESTRICT,
+ code varchar(30) NOT NULL, name varchar(100) NOT NULL, currency_code char(3) NOT NULL DEFAULT 'EGP',
+ is_default boolean NOT NULL DEFAULT false, is_active boolean NOT NULL DEFAULT true,
+ UNIQUE(company_id,id), UNIQUE(company_id,code)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_pos_one_default_price_list ON pos_price_lists(company_id) WHERE is_default;
+CREATE TABLE IF NOT EXISTS pos_price_list_items (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL, price_list_id uuid NOT NULL,
+ product_id uuid NOT NULL, unit_id uuid NOT NULL, unit_price numeric(19,4) NOT NULL CHECK(unit_price>=0),
+ effective_from timestamptz NOT NULL DEFAULT now(), effective_to timestamptz,
+ UNIQUE(company_id,price_list_id,product_id,unit_id,effective_from),
+ FOREIGN KEY(company_id,price_list_id) REFERENCES pos_price_lists(company_id,id) ON DELETE RESTRICT,
+ FOREIGN KEY(company_id,product_id,unit_id) REFERENCES pos_product_units(company_id,product_id,unit_id) ON DELETE RESTRICT,
+ CHECK(effective_to IS NULL OR effective_to>effective_from)
+);
+
+-- One payment can be allocated across several customer invoices; unallocated balance remains on the payment.
+CREATE TABLE IF NOT EXISTS pos_payment_allocations (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL, payment_id uuid NOT NULL,
+ sales_invoice_id uuid NOT NULL, amount numeric(19,4) NOT NULL CHECK(amount>0), allocated_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(company_id,payment_id,sales_invoice_id),
+ FOREIGN KEY(company_id,payment_id) REFERENCES pos_payments(company_id,id) ON DELETE RESTRICT,
+ FOREIGN KEY(company_id,sales_invoice_id) REFERENCES pos_sales_invoices(company_id,id) ON DELETE RESTRICT
+);
+CREATE TABLE IF NOT EXISTS pos_supplier_payment_allocations (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL, supplier_payment_id uuid NOT NULL,
+ purchase_invoice_id uuid NOT NULL, amount numeric(19,4) NOT NULL CHECK(amount>0), allocated_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(company_id,supplier_payment_id,purchase_invoice_id),
+ FOREIGN KEY(company_id,supplier_payment_id) REFERENCES pos_supplier_payments(company_id,id) ON DELETE RESTRICT,
+ FOREIGN KEY(company_id,purchase_invoice_id) REFERENCES pos_purchase_invoices(company_id,id) ON DELETE RESTRICT
+);
+
+-- Restaurant modifiers are catalog items/options, not free-form text-only price adjustments.
+CREATE TABLE IF NOT EXISTS pos_modifier_groups (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL REFERENCES core_company(id) ON DELETE RESTRICT,
+ code varchar(40) NOT NULL, name varchar(120) NOT NULL, min_select smallint NOT NULL DEFAULT 0 CHECK(min_select>=0),
+ max_select smallint NOT NULL DEFAULT 1 CHECK(max_select>=min_select), is_required boolean NOT NULL DEFAULT false,
+ is_active boolean NOT NULL DEFAULT true, UNIQUE(company_id,id), UNIQUE(company_id,code)
+);
+CREATE TABLE IF NOT EXISTS pos_modifier_options (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL, group_id uuid NOT NULL,
+ code varchar(40) NOT NULL, name varchar(120) NOT NULL, price_delta numeric(19,4) NOT NULL DEFAULT 0,
+ is_active boolean NOT NULL DEFAULT true, UNIQUE(company_id,group_id,code),
+ FOREIGN KEY(company_id,group_id) REFERENCES pos_modifier_groups(company_id,id) ON DELETE RESTRICT
+);
+CREATE TABLE IF NOT EXISTS pos_product_modifier_groups (
+ company_id uuid NOT NULL, product_id uuid NOT NULL, modifier_group_id uuid NOT NULL, sort_order integer NOT NULL DEFAULT 0,
+ PRIMARY KEY(company_id,product_id,modifier_group_id),
+ FOREIGN KEY(company_id,product_id) REFERENCES pos_products(company_id,id) ON DELETE RESTRICT,
+ FOREIGN KEY(company_id,modifier_group_id) REFERENCES pos_modifier_groups(company_id,id) ON DELETE RESTRICT
+);
+CREATE TABLE IF NOT EXISTS pos_restaurant_order_line_modifiers (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), company_id uuid NOT NULL, order_line_id uuid NOT NULL,
+ modifier_option_id uuid NOT NULL, quantity numeric(19,4) NOT NULL DEFAULT 1 CHECK(quantity>0),
+ price_delta_snapshot numeric(19,4) NOT NULL DEFAULT 0,
+ FOREIGN KEY(company_id,order_line_id) REFERENCES pos_restaurant_order_lines(company_id,id) ON DELETE RESTRICT,
+ FOREIGN KEY(company_id,modifier_option_id) REFERENCES pos_modifier_options(company_id,id) ON DELETE RESTRICT
+);
+ALTER TABLE pos_restaurant_order_lines ADD CONSTRAINT uq_pos_restaurant_order_line_company_id UNIQUE(company_id,id);
+
+-- Enforce fiscal-period non-overlap within a company.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+DO $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='ex_pos_fiscal_period_no_overlap') THEN
+  ALTER TABLE pos_fiscal_periods ADD CONSTRAINT ex_pos_fiscal_period_no_overlap
+   EXCLUDE USING gist(company_id WITH =, daterange(starts_on,ends_on,'[]') WITH &&);
+ END IF;
+END $$;
+
+-- Journal entries may be posted only when their lines balance exactly.
+CREATE OR REPLACE FUNCTION pos_assert_journal_balanced() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE target_company uuid; target_entry uuid; entry_status smallint; debit_total numeric(19,4); credit_total numeric(19,4);
+BEGIN
+ IF TG_TABLE_NAME='pos_journal_entries' THEN
+  target_company:=COALESCE(NEW.company_id,OLD.company_id); target_entry:=COALESCE(NEW.id,OLD.id);
+ ELSE
+  target_company:=COALESCE(NEW.company_id,OLD.company_id);
+  target_entry:=COALESCE(NEW.journal_entry_id,OLD.journal_entry_id);
+ END IF;
+ SELECT status INTO entry_status FROM pos_journal_entries WHERE company_id=target_company AND id=target_entry;
+ IF entry_status=1 THEN
+  SELECT COALESCE(sum(debit),0),COALESCE(sum(credit),0) INTO debit_total,credit_total
+   FROM pos_journal_entry_lines WHERE company_id=target_company AND journal_entry_id=target_entry;
+  IF debit_total<=0 OR debit_total<>credit_total THEN
+   RAISE EXCEPTION 'Posted journal entry % is not balanced (debit %, credit %)',target_entry,debit_total,credit_total;
+  END IF;
+ END IF;
+ RETURN NULL;
+END $$;
+DROP TRIGGER IF EXISTS trg_pos_journal_header_balanced ON pos_journal_entries;
+CREATE CONSTRAINT TRIGGER trg_pos_journal_header_balanced AFTER INSERT OR UPDATE ON pos_journal_entries
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION pos_assert_journal_balanced();
+DROP TRIGGER IF EXISTS trg_pos_journal_lines_balanced ON pos_journal_entry_lines;
+CREATE CONSTRAINT TRIGGER trg_pos_journal_lines_balanced AFTER INSERT OR UPDATE OR DELETE ON pos_journal_entry_lines
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION pos_assert_journal_balanced();
+
+-- Posted business documents and their lines are immutable; corrections are separate reversal/return documents.
+CREATE OR REPLACE FUNCTION pos_reject_posted_header_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF OLD.status=1 THEN RAISE EXCEPTION 'Posted document % is immutable',OLD.id; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+DO $$
+DECLARE t text;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['pos_stock_documents','pos_stock_transfers','pos_purchase_invoices','pos_supplier_payments',
+  'pos_purchase_returns','pos_sales_invoices','pos_sales_returns','pos_payments','pos_journal_entries'] LOOP
+  EXECUTE format('DROP TRIGGER IF EXISTS trg_immutable_%I ON %I',t,t);
+  EXECUTE format('CREATE TRIGGER trg_immutable_%I BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION pos_reject_posted_header_mutation()',t,t);
+ END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION pos_reject_posted_line_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE parent_status smallint; parent_id uuid; parent_company uuid;
+BEGIN
+ parent_company:=COALESCE(OLD.company_id,NEW.company_id);
+ parent_id:=COALESCE(OLD.stock_document_id,NEW.stock_document_id,OLD.transfer_id,NEW.transfer_id,
+  OLD.invoice_id,NEW.invoice_id,OLD.purchase_return_id,NEW.purchase_return_id,
+  OLD.sales_return_id,NEW.sales_return_id,OLD.journal_entry_id,NEW.journal_entry_id);
+ IF TG_TABLE_NAME='pos_stock_document_lines' THEN
+  SELECT status INTO parent_status FROM pos_stock_documents WHERE company_id=parent_company AND id=parent_id;
+ ELSIF TG_TABLE_NAME='pos_stock_transfer_lines' THEN
+  SELECT status INTO parent_status FROM pos_stock_transfers WHERE company_id=parent_company AND id=parent_id;
+ ELSIF TG_TABLE_NAME='pos_purchase_invoice_lines' THEN
+  SELECT status INTO parent_status FROM pos_purchase_invoices WHERE company_id=parent_company AND id=parent_id;
+ ELSIF TG_TABLE_NAME='pos_purchase_return_lines' THEN
+  SELECT status INTO parent_status FROM pos_purchase_returns WHERE company_id=parent_company AND id=parent_id;
+ ELSIF TG_TABLE_NAME='pos_sales_invoice_lines' THEN
+  SELECT status INTO parent_status FROM pos_sales_invoices WHERE company_id=parent_company AND id=parent_id;
+ ELSIF TG_TABLE_NAME='pos_sales_return_lines' THEN
+  SELECT status INTO parent_status FROM pos_sales_returns WHERE company_id=parent_company AND id=parent_id;
+ ELSIF TG_TABLE_NAME='pos_journal_entry_lines' THEN
+  SELECT status INTO parent_status FROM pos_journal_entries WHERE company_id=parent_company AND id=parent_id;
+ END IF;
+ IF parent_status=1 THEN RAISE EXCEPTION 'Lines of a posted document are immutable'; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+DO $$
+DECLARE t text;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['pos_stock_document_lines','pos_stock_transfer_lines','pos_purchase_invoice_lines',
+  'pos_purchase_return_lines','pos_sales_invoice_lines','pos_sales_return_lines','pos_journal_entry_lines'] LOOP
+  EXECUTE format('DROP TRIGGER IF EXISTS trg_immutable_lines_%I ON %I',t,t);
+  EXECUTE format('CREATE TRIGGER trg_immutable_lines_%I BEFORE INSERT OR UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION pos_reject_posted_line_mutation()',t,t);
+ END LOOP;
+END $$;
+
+CREATE OR REPLACE FUNCTION pos_reject_stock_movement_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'Stock movements are append-only'; END $$;
+DROP TRIGGER IF EXISTS trg_pos_stock_movement_append_only ON pos_stock_movements;
+CREATE TRIGGER trg_pos_stock_movement_append_only BEFORE UPDATE OR DELETE ON pos_stock_movements
+ FOR EACH ROW EXECUTE FUNCTION pos_reject_stock_movement_mutation();
+
+CREATE INDEX IF NOT EXISTS ix_pos_payment_alloc_invoice ON pos_payment_allocations(company_id,sales_invoice_id);
+CREATE INDEX IF NOT EXISTS ix_pos_supplier_alloc_invoice ON pos_supplier_payment_allocations(company_id,purchase_invoice_id);
+CREATE INDEX IF NOT EXISTS ix_pos_modifier_product_group ON pos_product_modifier_groups(company_id,product_id,sort_order);
