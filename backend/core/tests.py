@@ -89,3 +89,32 @@ class OrganizationApiTests(TestCase):
         with override_settings(DEBUG=False):
             response = self.client.get("/api/companies")
             self.assertEqual(response.status_code, 404)
+
+
+class DomainModelRegistrationTests(TestCase):
+    def test_all_business_tables_have_unmanaged_django_mappings(self):
+        from django.apps import apps
+        expected = {
+            "TaxProfile": "pos_tax_profiles",
+            "Product": "pos_products",
+            "ProductUnit": "pos_product_units",
+            "StockBalance": "pos_stock_balances",
+            "PurchaseInvoice": "pos_purchase_invoices",
+            "SalesInvoice": "pos_sales_invoices",
+            "PaymentAllocation": "pos_payment_allocations",
+            "JournalEntry": "pos_journal_entries",
+            "RestaurantOrder": "pos_restaurant_orders",
+            "KitchenTicket": "pos_kitchen_tickets",
+            "SyncOperation": "pos_sync_operations",
+            "AuditLog": "pos_audit_logs",
+        }
+        registered = {model.__name__: model for model in apps.get_app_config("core").get_models()}
+        for model_name, table_name in expected.items():
+            self.assertIn(model_name, registered)
+            self.assertEqual(registered[model_name]._meta.db_table, table_name)
+            self.assertFalse(registered[model_name]._meta.managed)
+
+    def test_surrogate_keys_exist_for_orm_mapped_balance_and_junction_tables(self):
+        from .domain_models import ProductModifierGroup, StockBalance
+        self.assertEqual(StockBalance._meta.pk.name, "id")
+        self.assertEqual(ProductModifierGroup._meta.pk.name, "id")
