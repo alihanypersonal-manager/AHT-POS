@@ -59,6 +59,32 @@ class OrganizationApiTests(TestCase):
         self.assertEqual(self.client.post("/api/companies", payload, content_type="application/json").status_code, 201)
         self.assertEqual(self.client.post("/api/companies", payload, content_type="application/json").status_code, 409)
 
+
+    def test_company_deactivation_cascades_as_soft_deactivation(self):
+        company = self.client.post("/api/companies", {
+            "code": "CASCADE", "name": "Cascade Company", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }, content_type="application/json")
+        company_id = company.json()["id"]
+        branch = self.client.post(f"/api/companies/{company_id}/branches", {
+            "code": "BR1", "name": "Branch 1"
+        }, content_type="application/json")
+        branch_id = branch.json()["id"]
+        warehouse = self.client.post(
+            f"/api/companies/{company_id}/branches/{branch_id}/warehouses",
+            {"code": "WH1", "name": "Warehouse 1"},
+            content_type="application/json"
+        )
+        self.assertEqual(warehouse.status_code, 201)
+
+        deleted = self.client.delete(f"/api/companies/{company_id}")
+        self.assertEqual(deleted.status_code, 204)
+
+        from core.models import Branch, Company, Warehouse
+        self.assertFalse(Company.objects.get(pk=company_id).is_active)
+        self.assertFalse(Branch.objects.get(pk=branch_id).is_active)
+        self.assertFalse(Warehouse.objects.get(pk=warehouse.json().get("id", "00000000-0000-0000-0000-000000000000")).is_active if warehouse.json().get("id") else Warehouse.objects.get(branch_id=branch_id).is_active)
+
     def test_business_api_is_hidden_when_debug_is_off(self):
         with override_settings(DEBUG=False):
             response = self.client.get("/api/companies")
