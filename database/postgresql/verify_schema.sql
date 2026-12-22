@@ -113,6 +113,7 @@ BEGIN
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Stock movement history was mutable'; END IF;
 
+ UPDATE pos_sales_invoices SET status=1,posted_at=now() WHERE company_id=ca AND id=inv1;
  blocked:=false;
  BEGIN
   UPDATE pos_sales_invoices SET notes='tampered' WHERE id=inv1;
