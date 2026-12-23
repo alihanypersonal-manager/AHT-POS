@@ -29,7 +29,9 @@
 - [ ] Complete production backup/restore, regression and release acceptance.
 - [x] Implement authenticated company membership, branch-level grants, role checks, and authorization tests for the development-only organization APIs (CI run #311).
 - [ ] Integrate `core.tenant_context.company_scope()` into every POS business service/API as those services are ported; do not expose business APIs before this gate.
-- [ ] Implement MFA, recovery, administrative session revocation, lockout, and production secrets management.
+- [x] Implement administrator-only endpoint for revoking all active sessions of a target user (expanded authorization/multi-session tests awaiting CI).
+- [ ] Verify administrative session revocation tests in CI.
+- [ ] Implement MFA, password recovery, login lockout, and production secrets management.
 - [x] Verify session-only authentication, current-session logout, and password-change endpoints in CI (run #327 passed).
 
 
