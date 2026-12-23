@@ -7,7 +7,7 @@
 - PostgreSQL is not published on a host port. The database is reachable only on the private Docker bridge network.
 - Django no longer has an insecure production SECRET_KEY fallback. With `DEBUG=false`, startup fails unless a unique `DJANGO_SECRET_KEY` is supplied.
 - Django REST Framework defaults to authenticated access and uses SessionAuthentication only; HTTP Basic authentication is disabled to avoid sending reusable passwords on every API request. SessionAuthentication enforces CSRF for unsafe requests.
-- Authenticated session lifecycle endpoints now expose the current user, current-session logout, and password change with current-password verification plus the configured Django password validators. Password changes rotate the current session auth hash so other sessions using the previous password are invalidated. These endpoints have automated tests added; CI run #327 passed, including the new session lifecycle tests.
+- Authenticated session lifecycle endpoints expose the current user, current-session logout, password change, and administrator-only revocation of all active sessions belonging to a selected user. Password changes rotate the current session auth hash so other sessions using the previous password are invalidated. Administrative revocation validates the target primary-key format, rejects non-admin callers, and deletes all matching unexpired sessions. CI run #327 passed the earlier session lifecycle tests; expanded administrative-revocation tests are awaiting a fresh CI result.
 - Anonymous and authenticated API throttles are enabled as an initial per-process abuse-control layer.
 - Company and branch membership models now enforce owner/admin/manager/cashier/viewer scopes in the development-only organization APIs. Company creation grants the creator owner membership; non-members cannot enumerate or access a company's branches.
 - Company and branch membership relationships have composite tenant foreign keys; branch managers can manage assigned-branch warehouses, while cashier/viewer memberships are read-only.
@@ -131,8 +131,10 @@ Do not enable HSTS or trust forwarded headers based on an unverified proxy setup
 - [ ] App DB role is non-superuser and owns only required application objects.
 - [ ] PostgreSQL has no public port and firewall rules are verified.
 - [ ] HTTPS, secure cookies, CSRF trusted origins and HSTS are verified at the actual proxy.
-- [ ] MFA, account recovery, lockout, and administrative session-revocation flows are implemented and tested.
-- [ ] Session-only authentication, logout, and password-change tests pass in CI.
+- [ ] MFA and account recovery are implemented and tested.
+- [ ] Login lockout policy is implemented and tested.
+- [ ] Administrative session revocation is covered by the new tests and a passing CI run.
+- [x] Session-only authentication, logout, and password-change tests pass in CI (run #327).
 - [x] Role/company/branch authorization tests pass for the development-only organization APIs (CI run #311).
 - [x] RLS tenant-isolation tests pass using the restricted application role (CI run #311).
 - [ ] Backup is encrypted, off-host and successfully restored in a drill.
@@ -152,7 +154,7 @@ All `pos_*` business tables now have RLS enabled and forced, including for the t
 
 The Django helper `core.tenant_context.company_scope(company_id)` sets the setting with `set_config(..., true)` inside `transaction.atomic()` and restores the prior value on exit. It is a low-level scope helper only. It must be called with a company ID obtained from a successful authenticated membership/authorization check; never trust a company ID directly from a request body, URL, header, or client-controlled setting.
 
-**Remaining security gate:** Django session-only authentication, current-session logout, password change, and organization-level company/branch authorization are implemented in code; the newly added session tests must pass CI. MFA, password recovery/verification, administrative session revocation, and full user lifecycle controls remain open. The new company-scope helper must be integrated into every POS business service/API before those APIs are enabled. For pre-existing companies, explicitly bootstrap an owner after migration with `python manage.py bootstrap_company_owner --company-code CODE --username SUPERUSER`; the migration does not guess company ownership. RLS is defense-in-depth, not a substitute for application authorization. The app database role can set a custom GUC, so application code must never expose arbitrary SQL or a client-controlled way to choose this value.
+**Remaining security gate:** Django session-only authentication, current-session logout, password change, an administrator-only session-revocation endpoint, and organization-level company/branch authorization are implemented in code. The expanded administrative-revocation tests are awaiting CI. MFA, password recovery/verification, login lockout, and full user lifecycle controls remain open. The new company-scope helper must be integrated into every POS business service/API before those APIs are enabled. For pre-existing companies, explicitly bootstrap an owner after migration with `python manage.py bootstrap_company_owner --company-code CODE --username SUPERUSER`; the migration does not guess company ownership. RLS is defense-in-depth, not a substitute for application authorization. The app database role can set a custom GUC, so application code must never expose arbitrary SQL or a client-controlled way to choose this value.
 
 
 ## Repository protection
