@@ -43,7 +43,7 @@ export default function App() {
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      throw new Error(body?.error ?? body?.title ?? `تعذر تنفيذ الطلب (HTTP ${response.status})`);
+      throw new Error(body?.detail ?? body?.error ?? body?.title ?? `تعذر تنفيذ الطلب (HTTP ${response.status})`);
     }
     if (response.status === 204) return null;
     return response.json();
