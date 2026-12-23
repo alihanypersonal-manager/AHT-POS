@@ -52,7 +52,6 @@ class SessionLifecycleApiTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("Current-Password-2026!"))
 
-
     def test_admin_can_revoke_all_active_sessions_for_target_user(self):
         from django.contrib.sessions.models import Session
 
@@ -104,7 +103,7 @@ class SessionLifecycleApiTests(TestCase):
         self.assertEqual(invalid.status_code, 400)
         missing = admin_client.post(
             "/api/auth/revoke-user-sessions/",
-            {"userId": "99999999-9999-4999-8999-999999999999"},
+            {"userId": "99999999"},
             content_type="application/json",
         )
         self.assertEqual(missing.status_code, 404)
