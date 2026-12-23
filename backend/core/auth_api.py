@@ -87,7 +87,7 @@ def revoke_user_sessions(request):
             data = session.get_decoded()
         except (ValueError, TypeError):
             continue
-        if data.get("_auth_user_id") == target_user_id:
+        if str(data.get("_auth_user_id", "")) == str(target_user_id):
             session.delete()
             revoked += 1
     return Response({"revokedSessions": revoked}, status=status.HTTP_200_OK)
