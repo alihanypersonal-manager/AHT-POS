@@ -11,6 +11,17 @@ class SessionLifecycleApiTests(TestCase):
         )
         self.client.force_login(self.user)
 
+    def test_login_requires_csrf_token(self):
+        from django.test import Client
+
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(
+            "/api/auth/login/",
+            {"username": "session-user", "password": "invalid"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_current_user_requires_authentication(self):
         response = self.client.get("/api/auth/me/")
         self.assertEqual(response.status_code, 200)
