@@ -18,6 +18,12 @@
 - Required PostgreSQL extensions (`pgcrypto`, `btree_gist`) are installed by the bootstrap administrator before Django migrations; the app login is not a superuser and cannot install privileged extensions.
 - The PostgreSQL service has no published host port. The frontend binds to `127.0.0.1` on the host by default, so a same-host TLS reverse proxy can reach it without exposing the app port to the LAN.
 
+## Cross-backend identity boundary
+
+The repository currently contains two distinct backend applications: Django/DRF (PostgreSQL migration branch) and an ASP.NET Core API project under `backend/AhtPos.Api`. The Django session endpoints in `core/auth_api.py` do not authenticate or authorize requests handled by the ASP.NET Core process. The .NET `Program.cs` currently configures neither authentication nor authorization middleware and maps business endpoints only when the environment is Development. Do not treat Django MFA, password reset, session revocation, or Django permissions as protection for the .NET API until both applications share an explicitly designed and tested identity/token/session contract.
+
+The CI workflow now includes an ASP.NET Core Release build job so changes to the .NET API are compiled in the same pipeline. A successful build is compilation evidence only; it does not establish authentication, authorization, or endpoint security. These remain explicit phase-10 release gates.
+
 ## Fresh installation
 
 1. Copy `.env.example` to the deployment root's `.env`; never commit `.env`.
