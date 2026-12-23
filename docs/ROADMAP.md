@@ -29,8 +29,8 @@
 - [ ] Complete production backup/restore, regression and release acceptance.
 - [x] Implement authenticated company membership, branch-level grants, role checks, and authorization tests for the development-only organization APIs (CI run #311).
 - [ ] Integrate `core.tenant_context.company_scope()` into every POS business service/API as those services are ported; do not expose business APIs before this gate.
-- [x] Implement administrator-only endpoint for revoking all active sessions of a target user (expanded authorization/multi-session tests awaiting CI).
-- [ ] Verify administrative session revocation tests in CI.
+- [x] Implement administrator-only endpoint for revoking all active sessions of a target user; authorization, multi-session deletion, invalid-ID, and unknown-user tests passed in CI run #344.
+- [x] Verify administrative session revocation tests in CI (run #344, commit `447385eb7405ad781da57f06940ba3fb5b3eabfc`).
 - [ ] Implement MFA, password recovery, login lockout, and production secrets management.
 - [x] Verify session-only authentication, current-session logout, and password-change endpoints in CI (run #327 passed).
 
@@ -139,8 +139,8 @@
 - [ ] Offline/online integration tests.
 
 ## Phase 10 — Login, users, and permissions
-- [ ] ASP.NET Core Identity and secure session lifecycle.
-- [ ] User invitations, activation, password reset, and lockout.
+- [x] Django session-only authentication, current-session logout, password change, and administrator session revocation (CI runs #327 and #344).
+- [ ] User invitations, activation, password reset, MFA, and lockout.
 - [ ] Roles and permission catalog.
 - [ ] Company, branch, and warehouse access scopes.
 - [ ] API authorization on every protected operation.
