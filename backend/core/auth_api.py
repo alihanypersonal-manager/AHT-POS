@@ -67,6 +67,13 @@ def revoke_user_sessions(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
     User = get_user_model()
+    try:
+        target_user_id = User._meta.pk.to_python(target_user_id)
+    except (TypeError, ValueError, ValidationError):
+        return Response(
+            {"detail": "معرف المستخدم غير صالح."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     if not User.objects.filter(pk=target_user_id).exists():
         return Response(
             {"detail": "المستخدم غير موجود."},
