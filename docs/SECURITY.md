@@ -20,9 +20,11 @@
 
 ## Cross-backend identity boundary
 
-The repository currently contains two distinct backend applications: Django/DRF (PostgreSQL migration branch) and an ASP.NET Core API project under `backend/AhtPos.Api`. The Django session endpoints in `core/auth_api.py` do not authenticate or authorize requests handled by the ASP.NET Core process. The .NET `Program.cs` currently configures neither authentication nor authorization middleware and maps business endpoints only when the environment is Development. Do not treat Django MFA, password reset, session revocation, or Django permissions as protection for the .NET API until both applications share an explicitly designed and tested identity/token/session contract.
+The target runtime on this migration branch is Django 5 + PostgreSQL, as defined in `docs/MIGRATION-PLAN.md` and `deployment/docker-compose.yml`. The repository still contains `backend/AhtPos.Api`, an ASP.NET Core project that uses SQL Server. It is legacy reference code: it is not included in the Docker Compose runtime, and its business endpoints are mapped only in Development. Do not deploy or expose this legacy API as part of the PostgreSQL migration, and do not build a cross-backend identity integration for it.
 
-The CI workflow now includes an ASP.NET Core Release build job so changes to the .NET API are compiled in the same pipeline. A successful build is compilation evidence only; it does not establish authentication, authorization, or endpoint security. These remain explicit phase-10 release gates.
+CI includes an ASP.NET Core Release build as a compile-only guard for the retained legacy source. A successful build is not evidence that this API is part of the target runtime or that its endpoints are authenticated. The production identity/security gates apply to the Django/PostgreSQL runtime.
+
+Django now exposes a CSRF-token bootstrap endpoint and a CSRF-protected session login endpoint. This is an initial login foundation only; it does not implement account recovery, login lockout, MFA, or production-ready account lifecycle controls.
 
 ## Fresh installation
 
