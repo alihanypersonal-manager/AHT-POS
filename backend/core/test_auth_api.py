@@ -59,6 +59,10 @@ class SessionLifecycleApiTests(TestCase):
         target_client = self.client
         target_session_key = target_client.session.session_key
         self.assertIsNotNone(target_session_key)
+        second_client = self.client_class()
+        second_client.force_login(self.user)
+        second_session_key = second_client.session.session_key
+        self.assertIsNotNone(second_session_key)
         admin = get_user_model().objects.create_superuser(
             username="session-admin",
             email="admin@example.test",
@@ -72,8 +76,9 @@ class SessionLifecycleApiTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["revokedSessions"], 1)
+        self.assertEqual(response.json()["revokedSessions"], 2)
         self.assertFalse(Session.objects.filter(session_key=target_session_key).exists())
+        self.assertFalse(Session.objects.filter(session_key=second_session_key).exists())
 
     def test_non_admin_cannot_revoke_user_sessions(self):
         response = self.client.post(
