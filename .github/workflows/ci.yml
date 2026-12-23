@@ -33,6 +33,19 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+  dotnet:
+    name: ASP.NET Core API build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore ASP.NET Core API dependencies
+        run: dotnet restore backend/AhtPos.Api/AhtPos.Api.csproj
+      - name: Build ASP.NET Core API
+        run: dotnet build backend/AhtPos.Api/AhtPos.Api.csproj --configuration Release --no-restore
+
   backend:
     name: Django checks and PostgreSQL tests
     runs-on: ubuntu-latest
