@@ -22,6 +22,70 @@ class SessionLifecycleApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+
+    def test_login_with_valid_credentials_creates_authenticated_session(self):
+        from django.test import Client
+
+        client = Client()
+        response = client.post(
+            "/api/auth/login/",
+            {"username": "session-user", "password": "Current-Password-2026!"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["username"], "session-user")
+        self.assertTrue(client.session.get("_auth_user_id"))
+        self.assertEqual(client.get("/api/auth/me/").status_code, 200)
+
+    def test_login_rejects_invalid_credentials(self):
+        from django.test import Client
+
+        response = Client().post(
+            "/api/auth/login/",
+            {"username": "session-user", "password": "incorrect-password"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn("_auth_user_id", response.wsgi_request.session)
+
+    def test_login_rejects_inactive_user(self):
+        from django.test import Client
+
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        response = Client().post(
+            "/api/auth/login/",
+            {"username": "session-user", "password": "Current-Password-2026!"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_login_rejects_malformed_json(self):
+        from django.test import Client
+
+        response = Client().post(
+            "/api/auth/login/",
+            data=b'{"username":',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_login_accepts_csrf_token_and_sets_session(self):
+        from django.test import Client
+
+        client = Client(enforce_csrf_checks=True)
+        csrf_response = client.get("/api/auth/csrf/")
+        self.assertEqual(csrf_response.status_code, 200)
+        token = csrf_response.json()["csrfToken"]
+        response = client.post(
+            "/api/auth/login/",
+            {"username": "session-user", "password": "Current-Password-2026!"},
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(client.session.get("_auth_user_id"))
+
     def test_current_user_requires_authentication(self):
         response = self.client.get("/api/auth/me/")
         self.assertEqual(response.status_code, 200)
