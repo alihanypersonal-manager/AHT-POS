@@ -41,5 +41,9 @@
 - Verify concurrent sales/stock posting and duplicate-request idempotency against PostgreSQL.
 - Do not introduce SQL Server-specific types, T-SQL batches, locking hints, or SQL Server connection dependencies.
 
+## Legacy source boundary
+
+`backend/AhtPos.Api` is retained legacy ASP.NET Core / SQL Server reference code. It is not built into or deployed by the target Docker Compose runtime. Its CI build is compile-only and must not be interpreted as a second supported backend. Do not add new product features or identity integration to this legacy project as part of the Django/PostgreSQL migration.
+
 ## Current gate
 The Django/PostgreSQL runtime scaffold and business schema are present. Business-domain APIs and frontend integrations remain subject to their respective implementation and test gates. SQL Server schema scripts are not part of this repository or runtime.
