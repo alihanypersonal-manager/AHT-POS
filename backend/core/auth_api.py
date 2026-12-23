@@ -1,12 +1,52 @@
-from django.contrib.auth import get_user_model, logout as django_logout, update_session_auth_hash
+import json
+
+from django.contrib.auth import authenticate, get_user_model, login as django_login, logout as django_logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.http import require_GET, require_POST
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
+
+
+
+
+@require_GET
+@ensure_csrf_cookie
+def csrf_token(request):
+    return JsonResponse({"csrfToken": get_token(request)})
+
+
+@require_POST
+@csrf_protect
+def login(request):
+    try:
+        payload = json.loads(request.body or b"{}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"detail": "صيغة الطلب غير صالحة."}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse({"detail": "صيغة الطلب غير صالحة."}, status=400)
+    username = payload.get("username")
+    password = payload.get("password")
+    if not isinstance(username, str) or not username.strip() or not isinstance(password, str) or not password:
+        return JsonResponse({"detail": "اسم المستخدم وكلمة المرور مطلوبان."}, status=400)
+
+    user = authenticate(request, username=username.strip(), password=password)
+    if user is None or not user.is_active:
+        return JsonResponse({"detail": "بيانات الدخول غير صحيحة."}, status=401)
+
+    django_login(request, user)
+    return JsonResponse({
+        "id": str(user.pk),
+        "username": user.get_username(),
+        "isStaff": bool(user.is_staff),
+    })
 
 
 @api_view(["GET"])
