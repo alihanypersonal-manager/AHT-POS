@@ -51,3 +51,55 @@ class SessionLifecycleApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("Current-Password-2026!"))
+
+
+    def test_admin_can_revoke_all_active_sessions_for_target_user(self):
+        from django.contrib.sessions.models import Session
+
+        target_client = self.client
+        target_session_key = target_client.session.session_key
+        self.assertIsNotNone(target_session_key)
+        admin = get_user_model().objects.create_superuser(
+            username="session-admin",
+            email="admin@example.test",
+            password="Admin-Password-2026!",
+        )
+        admin_client = self.client_class()
+        admin_client.force_login(admin)
+        response = admin_client.post(
+            "/api/auth/revoke-user-sessions/",
+            {"userId": str(self.user.pk)},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["revokedSessions"], 1)
+        self.assertFalse(Session.objects.filter(session_key=target_session_key).exists())
+
+    def test_non_admin_cannot_revoke_user_sessions(self):
+        response = self.client.post(
+            "/api/auth/revoke-user-sessions/",
+            {"userId": str(self.user.pk)},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_revoke_user_sessions_rejects_invalid_and_unknown_ids(self):
+        admin = get_user_model().objects.create_superuser(
+            username="session-admin-2",
+            email="admin2@example.test",
+            password="Admin-Password-2026!",
+        )
+        admin_client = self.client_class()
+        admin_client.force_login(admin)
+        invalid = admin_client.post(
+            "/api/auth/revoke-user-sessions/",
+            {"userId": "not-a-valid-primary-key"},
+            content_type="application/json",
+        )
+        self.assertEqual(invalid.status_code, 400)
+        missing = admin_client.post(
+            "/api/auth/revoke-user-sessions/",
+            {"userId": "99999999-9999-4999-8999-999999999999"},
+            content_type="application/json",
+        )
+        self.assertEqual(missing.status_code, 404)
