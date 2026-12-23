@@ -32,6 +32,8 @@
 - [x] Implement administrator-only endpoint for revoking all active sessions of a target user; authorization, multi-session deletion, invalid-ID, and unknown-user tests passed in CI run #344.
 - [x] Verify administrative session revocation tests in CI (run #344, commit `447385eb7405ad781da57f06940ba3fb5b3eabfc`).
 - [ ] Implement MFA, password recovery, login lockout, and production secrets management.
+- [ ] Establish one authoritative authentication contract across Django session endpoints and the ASP.NET Core API before implementing MFA; the current .NET `Program.cs` has no authentication/authorization middleware or login endpoint, and maps business endpoints only in Development.
+- [x] Add an ASP.NET Core API Release build to GitHub Actions; verify the new job in CI before treating .NET source as covered by CI.
 - [x] Verify session-only authentication, current-session logout, and password-change endpoints in CI (run #327 passed).
 
 
