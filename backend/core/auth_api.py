@@ -1,10 +1,15 @@
 import json
+import hashlib
+import hmac
 
+from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login as django_login, logout as django_logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.sessions.models import Session
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
+from django.db import transaction
+from datetime import timedelta
 from django.middleware.csrf import get_token
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -15,6 +20,46 @@ from rest_framework.permissions import IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 
+
+
+
+from .models import LoginAttempt
+
+
+LOGIN_WINDOW = timedelta(minutes=15)
+LOGIN_USER_LIMIT = 5
+LOGIN_IP_LIMIT = 30
+LOGIN_LOCK_DURATION = timedelta(minutes=15)
+
+
+def _login_bucket_hash(kind, value):
+    message = f"aht-login:{kind}:{value}".encode("utf-8")
+    return hmac.new(settings.SECRET_KEY.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def _login_bucket_locked(key_hash, now):
+    bucket = LoginAttempt.objects.filter(key_hash=key_hash).only("locked_until").first()
+    return bool(bucket and bucket.locked_until and bucket.locked_until > now)
+
+
+def _record_login_failure(key_hash, limit, now):
+    with transaction.atomic():
+        bucket, _ = LoginAttempt.objects.select_for_update().get_or_create(
+            key_hash=key_hash,
+            defaults={"window_started_at": now},
+        )
+        if bucket.window_started_at <= now - LOGIN_WINDOW:
+            bucket.failure_count = 0
+            bucket.window_started_at = now
+            bucket.locked_until = None
+        bucket.failure_count = min(bucket.failure_count + 1, 65535)
+        if bucket.failure_count >= limit:
+            bucket.locked_until = now + LOGIN_LOCK_DURATION
+        bucket.save(update_fields=["failure_count", "window_started_at", "locked_until", "updated_at"])
+
+
+def _clear_user_login_failures(key_hash):
+    LoginAttempt.objects.filter(key_hash=key_hash).delete()
 
 
 @require_GET
@@ -37,10 +82,21 @@ def login(request):
     if not isinstance(username, str) or not username.strip() or not isinstance(password, str) or not password:
         return JsonResponse({"detail": "اسم المستخدم وكلمة المرور مطلوبان."}, status=400)
 
+    normalized_username = username.strip().casefold()
+    remote_ip = request.META.get("REMOTE_ADDR", "unknown").strip() or "unknown"
+    user_bucket = _login_bucket_hash("user", normalized_username)
+    ip_bucket = _login_bucket_hash("ip", remote_ip)
+    now = timezone.now()
+    if _login_bucket_locked(user_bucket, now) or _login_bucket_locked(ip_bucket, now):
+        return JsonResponse({"detail": "تعذر تسجيل الدخول مؤقتًا. حاول مرة أخرى لاحقًا."}, status=429)
+
     user = authenticate(request, username=username.strip(), password=password)
     if user is None or not user.is_active:
+        _record_login_failure(user_bucket, LOGIN_USER_LIMIT, now)
+        _record_login_failure(ip_bucket, LOGIN_IP_LIMIT, now)
         return JsonResponse({"detail": "بيانات الدخول غير صحيحة."}, status=401)
 
+    _clear_user_login_failures(user_bucket)
     django_login(request, user)
     return JsonResponse({
         "id": str(user.pk),
