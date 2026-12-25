@@ -96,3 +96,19 @@ class BranchMembership(models.Model):
             models.UniqueConstraint(fields=["company", "membership", "branch"], name="uq_core_branch_membership_scope"),
             models.UniqueConstraint(fields=["company", "id"], name="uq_core_branch_membership_tenant_id"),
         ]
+
+
+class LoginAttempt(models.Model):
+    """Hashed login throttling buckets; raw usernames and IP addresses are never stored."""
+
+    key_hash = models.CharField(max_length=64, unique=True)
+    failure_count = models.PositiveSmallIntegerField(default=0)
+    window_started_at = models.DateTimeField()
+    locked_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["locked_until"], name="core_login_lock_idx"),
+            models.Index(fields=["updated_at"], name="core_login_update_idx"),
+        ]
