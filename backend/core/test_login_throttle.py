@@ -16,10 +16,10 @@ class LoginThrottleTests(TestCase):
             password="Throttle-Test-Password!",
         )
 
-    def _post_login(self, password, remote_addr="198.51.100.30"):
+    def _post_login(self, password, remote_addr="198.51.100.30", username="throttle-user"):
         return self.client.post(
             "/api/auth/login/",
-            {"username": "throttle-user", "password": password},
+            {"username": username, "password": password},
             content_type="application/json",
             REMOTE_ADDR=remote_addr,
         )
@@ -48,7 +48,14 @@ class LoginThrottleTests(TestCase):
 
     def test_ip_bucket_locks_after_thirty_failures(self):
         for index in range(30):
-            response = self._post_login("incorrect", "198.51.100.32")
+            response = self._post_login(
+                "incorrect",
+                "198.51.100.32",
+                username=f"unknown-user-{index}",
+            )
             self.assertEqual(response.status_code, 401, msg=f"failure {index + 1}")
 
-        self.assertEqual(self._post_login("incorrect", "198.51.100.32").status_code, 429)
+        self.assertEqual(
+            self._post_login("Throttle-Test-Password!", "198.51.100.32").status_code,
+            429,
+        )
