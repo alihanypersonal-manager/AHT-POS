@@ -29,11 +29,11 @@ class LoginThrottleTests(TestCase):
             self.assertEqual(self._post_login("incorrect").status_code, 401)
 
         self.assertEqual(self._post_login("Throttle-Test-Password!").status_code, 429)
-        key = _login_bucket_hash("user", "throttle-user")
+        key = _login_bucket_hash("user_ip", "throttle-user:198.51.100.30")
         self.assertTrue(LoginAttempt.objects.filter(key_hash=key, failure_count=5).exists())
 
     def test_expired_lock_allows_login_and_clears_user_bucket(self):
-        key = _login_bucket_hash("user", "throttle-user")
+        key = _login_bucket_hash("user_ip", "throttle-user:198.51.100.31")
         LoginAttempt.objects.create(
             key_hash=key,
             failure_count=5,
