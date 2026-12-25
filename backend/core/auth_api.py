@@ -83,7 +83,8 @@ def login(request):
         return JsonResponse({"detail": "اسم المستخدم وكلمة المرور مطلوبان."}, status=400)
 
     normalized_username = username.strip().casefold()
-    remote_ip = request.META.get("REMOTE_ADDR", "unknown").strip() or "unknown"
+    # The backend is private to the compose network; Nginx overwrites X-Real-IP with the socket peer address.
+    remote_ip = (request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "unknown")).strip() or "unknown"
     user_bucket = _login_bucket_hash("user", normalized_username)
     ip_bucket = _login_bucket_hash("ip", remote_ip)
     now = timezone.now()
