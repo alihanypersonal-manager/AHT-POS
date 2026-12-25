@@ -1,4 +1,5 @@
 import uuid
+from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator, MaxValueValidator
 
@@ -52,3 +53,62 @@ class Warehouse(models.Model):
 
 # Register typed mappings for the PostgreSQL POS business tables.
 from . import domain_models  # noqa: F401
+
+
+class CompanyMembership(models.Model):
+    class Role(models.TextChoices):
+        OWNER = "owner", "Owner"
+        ADMIN = "admin", "Administrator"
+        MANAGER = "manager", "Manager"
+        CASHIER = "cashier", "Cashier"
+        VIEWER = "viewer", "Viewer"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="memberships")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="aht_company_memberships")
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.VIEWER)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["company", "user"], name="uq_core_company_membership_user"),
+            models.UniqueConstraint(fields=["company", "id"], name="uq_core_company_membership_tenant_id"),
+        ]
+
+
+class BranchMembership(models.Model):
+    class Role(models.TextChoices):
+        MANAGER = "manager", "Manager"
+        CASHIER = "cashier", "Cashier"
+        VIEWER = "viewer", "Viewer"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="branch_memberships")
+    membership = models.ForeignKey(CompanyMembership, on_delete=models.PROTECT, related_name="branch_access")
+    branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="member_access")
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.VIEWER)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["company", "membership", "branch"], name="uq_core_branch_membership_scope"),
+            models.UniqueConstraint(fields=["company", "id"], name="uq_core_branch_membership_tenant_id"),
+        ]
+
+
+class LoginAttempt(models.Model):
+    """Hashed login throttling buckets; raw usernames and IP addresses are never stored."""
+
+    key_hash = models.CharField(max_length=64, unique=True)
+    failure_count = models.PositiveSmallIntegerField(default=0)
+    window_started_at = models.DateTimeField()
+    locked_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["locked_until"], name="core_login_lock_idx"),
+            models.Index(fields=["updated_at"], name="core_login_update_idx"),
+        ]

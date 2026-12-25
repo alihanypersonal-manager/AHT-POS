@@ -5,11 +5,19 @@ import PurchasingManagement from "./PurchasingManagement";
 
 type Company = { id: string; code: string; name: string; currencyCode: string; timeZoneId: string; isActive: boolean };
 type NamedRecord = { id: string; code: string; name: string; isActive: boolean };
+type AuthUser = { id: string; username: string; isStaff: boolean };
 
 const emptyCompany = { code: "", name: "", currencyCode: "EGP", timeZoneId: "Egypt Standard Time" };
 const emptyNamed = { code: "", name: "" };
 
 export default function App() {
+  const [authStatus, setAuthStatus] = useState<"checking" | "anonymous" | "authenticated">("checking");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [csrfToken, setCsrfToken] = useState("");
+  const [loginUsername, setLoginUsername] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
   const [activeSection, setActiveSection] = useState<"structure" | "catalog" | "inventory" | "purchasing">("structure");
   const [companies, setCompanies] = useState<Company[]>([]);
   const [branches, setBranches] = useState<NamedRecord[]>([]);
@@ -25,17 +33,92 @@ export default function App() {
   const [notice, setNotice] = useState("");
 
   const request = useCallback(async (url: string, init?: RequestInit) => {
+    const method = (init?.method ?? "GET").toUpperCase();
+    const headers: Record<string, string> = { "Content-Type": "application/json", ...(init?.headers as Record<string, string> | undefined) };
+    if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) headers["X-CSRFToken"] = csrfToken;
     const response = await fetch(url, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers }
+      credentials: "same-origin",
+      headers
     });
     if (!response.ok) {
       const body = await response.json().catch(() => null);
-      throw new Error(body?.error ?? body?.title ?? `تعذر تنفيذ الطلب (HTTP ${response.status})`);
+      throw new Error(body?.detail ?? body?.error ?? body?.title ?? `تعذر تنفيذ الطلب (HTTP ${response.status})`);
     }
     if (response.status === 204) return null;
     return response.json();
+  }, [csrfToken]);
+
+  useEffect(() => {
+    let active = true;
+    const initializeSession = async () => {
+      try {
+        const csrfResponse = await fetch("/api/auth/csrf/", { credentials: "same-origin" });
+        if (!csrfResponse.ok) throw new Error("تعذر تهيئة حماية الجلسة.");
+        const csrfData = await csrfResponse.json() as { csrfToken: string };
+        if (!active) return;
+        setCsrfToken(csrfData.csrfToken);
+        const meResponse = await fetch("/api/auth/me/", { credentials: "same-origin" });
+        if (!active) return;
+        if (meResponse.ok) {
+          setAuthUser(await meResponse.json() as AuthUser);
+          setAuthStatus("authenticated");
+        } else if (meResponse.status === 403 || meResponse.status === 401) {
+          setAuthStatus("anonymous");
+        } else {
+          throw new Error("تعذر التحقق من جلسة المستخدم.");
+        }
+      } catch (cause) {
+        if (active) {
+          setLoginError(cause instanceof Error ? cause.message : "تعذر الاتصال بالخادم.");
+          setAuthStatus("anonymous");
+        }
+      }
+    };
+    void initializeSession();
+    return () => { active = false; };
   }, []);
+
+  const submitLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoginBusy(true); setLoginError("");
+    try {
+      let token = csrfToken;
+      if (!token) {
+        const csrfResponse = await fetch("/api/auth/csrf/", { credentials: "same-origin" });
+        if (!csrfResponse.ok) throw new Error("تعذر تهيئة حماية الجلسة.");
+        token = (await csrfResponse.json() as { csrfToken: string }).csrfToken;
+        setCsrfToken(token);
+      }
+      const response = await fetch("/api/auth/login/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRFToken": token },
+        body: JSON.stringify({ username: loginUsername.trim(), password: loginPassword })
+      });
+      const data = await response.json().catch(() => ({})) as { detail?: string; username?: string; id?: string; isStaff?: boolean };
+      if (!response.ok) throw new Error(data.detail ?? "تعذر تسجيل الدخول.");
+      setAuthUser({ id: data.id ?? "", username: data.username ?? loginUsername.trim(), isStaff: Boolean(data.isStaff) });
+      setLoginPassword("");
+      setAuthStatus("authenticated");
+    } catch (cause) {
+      setLoginError(cause instanceof Error ? cause.message : "تعذر تسجيل الدخول.");
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const submitLogout = async () => {
+    try {
+      await request("/api/auth/logout/", { method: "POST" });
+      setAuthUser(null);
+      setAuthStatus("anonymous");
+      setCompanies([]); setBranches([]); setWarehouses([]);
+      setCompanyId(""); setBranchId("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر تسجيل الخروج.");
+    }
+  };
 
   const refreshCompanies = useCallback(async () => {
     const data = await request("/api/companies") as Company[];
@@ -67,9 +150,9 @@ export default function App() {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { void run(refreshCompanies, ""); }, [refreshCompanies]);
-  useEffect(() => { void run(refreshBranches, ""); }, [refreshBranches]);
-  useEffect(() => { void run(refreshWarehouses, ""); }, [refreshWarehouses]);
+  useEffect(() => { if (authStatus === "authenticated") void run(refreshCompanies, ""); }, [authStatus, refreshCompanies]);
+  useEffect(() => { if (authStatus === "authenticated") void run(refreshBranches, ""); }, [authStatus, refreshBranches]);
+  useEffect(() => { if (authStatus === "authenticated") void run(refreshWarehouses, ""); }, [authStatus, refreshWarehouses]);
 
   const saveCompany = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -122,6 +205,27 @@ export default function App() {
     setEditing({ type, id: item.id });
   };
 
+  if (authStatus === "checking") {
+    return <main className="auth-shell"><section className="auth-card"><div className="brand-mark">A</div><h1>AHT POS</h1><p>جارٍ التحقق من جلسة الدخول…</p></section></main>;
+  }
+
+  if (authStatus === "anonymous") {
+    return (
+      <main className="auth-shell">
+        <form className="auth-card" onSubmit={submitLogin}>
+          <div className="brand-mark">A</div>
+          <p className="eyebrow">AHT · BUSINESS SYSTEMS</p>
+          <h1>تسجيل الدخول</h1>
+          <p className="auth-description">سجّل الدخول للمتابعة إلى نظام إدارة نقاط البيع.</p>
+          {loginError && <div className="alert error" role="alert">{loginError}</div>}
+          <label>اسم المستخدم<input autoComplete="username" required value={loginUsername} onChange={(event) => setLoginUsername(event.target.value)} /></label>
+          <label>كلمة المرور<input type="password" autoComplete="current-password" required value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} /></label>
+          <button className="auth-submit" type="submit" disabled={loginBusy}>{loginBusy ? "جارٍ تسجيل الدخول…" : "دخول"}</button>
+        </form>
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -130,7 +234,7 @@ export default function App() {
           <span><strong>AHT POS</strong><small>BUSINESS SYSTEMS</small></span>
         </a>
         <nav className="app-nav"><button className={activeSection === "structure" ? "active" : ""} onClick={() => setActiveSection("structure")}>الشركات والفروع</button><button className={activeSection === "catalog" ? "active" : ""} onClick={() => setActiveSection("catalog")}>المنتجات والكتالوج</button><button className={activeSection === "inventory" ? "active" : ""} onClick={() => setActiveSection("inventory")}>المخزون والجرد</button><button className={activeSection === "purchasing" ? "active" : ""} onClick={() => setActiveSection("purchasing")}>المشتريات والموردون</button></nav>
-        <span className="environment"><i /> نسخة تطوير — دون تسجيل دخول</span>
+        <div className="account-tools"><span className="environment"><i /> {authUser?.username}</span><button className="logout-button" onClick={() => void submitLogout()}>تسجيل الخروج</button></div>
       </header>
 
       {activeSection === "structure" ? <>

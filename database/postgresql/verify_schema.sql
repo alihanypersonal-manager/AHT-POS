@@ -1,6 +1,6 @@
 -- CI schema acceptance checks for AHT POS PostgreSQL.
 DO $$
-DECLARE missing text[];
+DECLARE missing text[]; pos_table_count integer; rls_table_count integer; rls_policy_count integer;
 BEGIN
  SELECT array_agg(t) INTO missing
  FROM unnest(ARRAY[
@@ -35,26 +35,61 @@ BEGIN
   'fk_pos_cash_transaction_shift_branch','fk_pos_restaurant_order_table_branch',
   'ck_pos_sales_invoice_status_posted','ck_pos_payment_status_posted','ex_pos_fiscal_period_no_overlap'
  )) <> 10 THEN RAISE EXCEPTION 'Required tenant or fiscal constraints are missing'; END IF;
+ IF (SELECT count(*) FROM pg_constraint WHERE conname IN (
+  'fk_pos_payments_branch_tenant_v4','fk_pos_stock_document_branch_warehouse_v4',
+  'fk_pos_purchase_invoice_branch_warehouse_v4','fk_pos_purchase_return_branch_warehouse_v4',
+  'fk_pos_sales_invoice_branch_warehouse_v4','fk_pos_sales_return_branch_warehouse_v4',
+  'fk_pos_sales_invoice_device_tenant_v4','fk_pos_product_base_unit_mapping_v4',
+  'ck_pos_sales_line_values_v4','ck_pos_purchase_line_values_v4',
+  'ck_pos_sales_return_line_values_v4','ck_pos_purchase_return_line_values_v4'
+ )) <> 12 THEN RAISE EXCEPTION 'Required v4 integrity constraints are missing'; END IF;
+ IF (SELECT count(*) FROM pg_trigger
+     WHERE tgname='trg_pos_line_immutable_v4' AND NOT tgisinternal) <> 8 THEN
+  RAISE EXCEPTION 'Posted-line immutability triggers are incomplete';
+ END IF;
+ SELECT count(*) INTO pos_table_count FROM pg_class c
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname=current_schema() AND c.relkind='r' AND left(c.relname,4)='pos_';
+ SELECT count(*) INTO rls_table_count FROM pg_class c
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname=current_schema() AND c.relkind='r' AND left(c.relname,4)='pos_'
+    AND c.relrowsecurity AND c.relforcerowsecurity;
+ SELECT count(*) INTO rls_policy_count FROM pg_policy p
+  JOIN pg_class c ON c.oid=p.polrelid
+  JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname=current_schema() AND left(c.relname,4)='pos_'
+    AND p.polname='aht_company_isolation_v1';
+ IF pos_table_count=0 OR rls_table_count<>pos_table_count OR rls_policy_count<>pos_table_count THEN
+  RAISE EXCEPTION 'Company RLS is not enabled and forced on every POS table';
+ END IF;
+ IF (SELECT count(*) FROM pg_constraint WHERE conname IN (
+  'fk_core_branchmembership_company_member','fk_core_branchmembership_company_branch'
+ )) <> 2 THEN
+  RAISE EXCEPTION 'Company and branch membership tenant foreign keys are missing';
+ END IF;
 END $$;
 
 -- Transactional smoke tests for tenant isolation, base units, allocations, journals and immutability.
 BEGIN;
 DO $$
 DECLARE
- ca uuid:=gen_random_uuid(); cb uuid:=gen_random_uuid(); ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid();
+ ca uuid:=gen_random_uuid(); cb uuid:=gen_random_uuid(); ba uuid:=gen_random_uuid(); bb uuid:=gen_random_uuid(); bad_branch uuid:=gen_random_uuid();
  wa uuid:=gen_random_uuid(); wb uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); p uuid:=gen_random_uuid();
  cust uuid:=gen_random_uuid(); pm uuid:=gen_random_uuid(); inv1 uuid:=gen_random_uuid(); inv2 uuid:=gen_random_uuid();
  pay uuid:=gen_random_uuid(); acc1 uuid:=gen_random_uuid(); acc2 uuid:=gen_random_uuid(); period_id uuid:=gen_random_uuid();
  je uuid:=gen_random_uuid(); bad_je uuid:=gen_random_uuid(); blocked boolean;
- movement uuid:=gen_random_uuid(); sale_line uuid:=gen_random_uuid(); ret1 uuid:=gen_random_uuid(); ret2 uuid:=gen_random_uuid();
+ movement uuid:=gen_random_uuid(); sale_line uuid:=gen_random_uuid(); ret1 uuid:=gen_random_uuid(); ret2 uuid:=gen_random_uuid(); bad_unit uuid; bad_unit2 uuid; device_b uuid:=gen_random_uuid(); recipe_id uuid;
 BEGIN
  INSERT INTO core_company(id,code,name,currency_code,time_zone_id,is_active,created_at_utc)
  VALUES(ca,'CI-'||left(ca::text,8),'CI Company A','EGP','Africa/Cairo',true,now()),
        (cb,'CI-'||left(cb::text,8),'CI Company B','EGP','Africa/Cairo',true,now());
  INSERT INTO core_branch(id,company_id,code,name,is_active,created_at_utc)
- VALUES(ba,ca,'MAIN','Main',true,now()),(bb,cb,'MAIN','Main',true,now());
+ VALUES(ba,ca,'MAIN','Main',true,now()),(bb,cb,'MAIN','Main',true,now()),(bad_branch,ca,'ALT','Alt',true,now());
  INSERT INTO core_warehouse(id,company_id,branch_id,code,name,is_active)
  VALUES(wa,ca,ba,'WH','Warehouse A',true),(wb,cb,bb,'WH','Warehouse B',true);
+ INSERT INTO pos_devices(id,company_id,branch_id,device_code,device_name,is_active)
+ VALUES(device_b,cb,bb,'CI-DEVICE-B','Company B device',true);
+
 
  blocked:=false;
  BEGIN
@@ -63,6 +98,24 @@ BEGIN
  EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Cross-company warehouse/branch link was accepted'; END IF;
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_sales_invoices(id,company_id,branch_id,warehouse_id,document_no,business_date,currency_code,
+   subtotal,discount_total,tax_total,grand_total,idempotency_key)
+  VALUES(gen_random_uuid(),ca,bad_branch,wa,'CI-BAD-BRANCH-WH',current_date,'EGP',0,0,0,0,'CI-BAD-BRANCH-WH');
+ EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Sales invoice with warehouse from another branch was accepted'; END IF;
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_sales_invoices(id,company_id,branch_id,warehouse_id,device_id,document_no,business_date,currency_code,
+   subtotal,discount_total,tax_total,grand_total,idempotency_key)
+  VALUES(gen_random_uuid(),ca,ba,wa,device_b,'CI-CROSS-COMPANY-DEVICE',current_date,'EGP',0,0,0,0,'CI-CROSS-COMPANY-DEVICE');
+ EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Sales invoice with another company device was accepted'; END IF;
+
+
 
  INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active) VALUES(u,ca,'EA','Each',0,true);
  INSERT INTO pos_products(id,company_id,base_unit_id,sku,name,product_type,track_inventory,is_active)
@@ -95,6 +148,74 @@ BEGIN
   cogs_unit_cost_snapshot,cogs_amount,description_snapshot)
  VALUES(sale_line,ca,inv1,1,p,u,2,1,2,50,0,0,false,0,100,100,5,10,'CI Product');
  UPDATE pos_sales_invoices SET status=1,posted_at=now() WHERE company_id=ca AND id=inv1;
+ -- Posted invoice lines cannot be edited, deleted, inserted, or moved to another document.
+ blocked:=false;
+ BEGIN
+  UPDATE pos_sales_invoice_lines SET description_snapshot='tampered' WHERE company_id=ca AND id=sale_line;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Posted sales invoice line mutation was accepted'; END IF;
+ blocked:=false;
+ BEGIN
+  DELETE FROM pos_sales_invoice_lines WHERE company_id=ca AND id=sale_line;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Posted sales invoice line deletion was accepted'; END IF;
+ blocked:=false;
+ BEGIN
+  UPDATE pos_sales_invoice_lines SET invoice_id=inv2 WHERE company_id=ca AND id=sale_line;
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Moving a line out of a posted invoice was accepted'; END IF;
+
+ -- A mismatched quantity conversion must be rejected.
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_sales_invoice_lines(id,company_id,invoice_id,line_number,product_id,unit_id,quantity,
+   conversion_snapshot,base_quantity,unit_price,discount_amount,tax_rate_snapshot,tax_inclusive_snapshot,
+   tax_amount,line_net,line_total,cogs_unit_cost_snapshot,cogs_amount,description_snapshot)
+  VALUES(gen_random_uuid(),ca,inv2,1,p,u,2,1,3,50,0,0,false,0,100,100,5,10,'Bad conversion');
+ EXCEPTION WHEN check_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Mismatched base quantity was accepted'; END IF;
+
+ -- A payment cannot be attached to a branch owned by another company.
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_payments(id,company_id,branch_id,payment_method_id,method_code_snapshot,method_name_snapshot,
+   is_cash_snapshot,amount,direction,idempotency_key)
+  VALUES(gen_random_uuid(),ca,bb,pm,'CASH','Cash',true,1,1,'CI-CROSS-BRANCH-PAY');
+ EXCEPTION WHEN foreign_key_violation THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Cross-company payment branch was accepted'; END IF;
+
+ -- A product cannot declare a non-base product unit as its base unit.
+ INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active)
+ VALUES(gen_random_uuid(),ca,'BOX','Box',0,true);
+ SELECT id INTO bad_unit FROM pos_units WHERE company_id=ca AND code='BOX';
+ INSERT INTO pos_product_units(id,company_id,product_id,unit_id,conversion_to_base,is_base,is_active)
+ VALUES(gen_random_uuid(),ca,p,bad_unit,2,false,true);
+ blocked:=false;
+ BEGIN
+  UPDATE pos_products SET base_unit_id=bad_unit WHERE company_id=ca AND id=p;
+  SET CONSTRAINTS ALL IMMEDIATE;
+ EXCEPTION WHEN foreign_key_violation OR raise_exception THEN blocked:=true;
+ END;
+ SET CONSTRAINTS ALL DEFERRED;
+ IF NOT blocked THEN RAISE EXCEPTION 'Mismatched product base unit was accepted'; END IF;
+ INSERT INTO pos_recipes(id,company_id,product_id,version,yield_quantity,is_active)
+ VALUES(gen_random_uuid(),ca,p,1,1,true) RETURNING id INTO recipe_id;
+ INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active)
+ VALUES(gen_random_uuid(),ca,'PACK','Pack',0,true) RETURNING id INTO bad_unit2;
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_recipe_lines(id,company_id,recipe_id,ingredient_product_id,quantity,unit_id)
+  VALUES(gen_random_uuid(),ca,recipe_id,p,1,bad_unit2);
+ EXCEPTION WHEN raise_exception THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Recipe accepted a unit not configured for its ingredient product'; END IF;
+
+
 
  INSERT INTO pos_sales_returns(id,company_id,branch_id,warehouse_id,sales_invoice_id,customer_id,document_no,business_date,
   status,subtotal,discount_total,tax_total,grand_total,idempotency_key)
@@ -172,4 +293,32 @@ BEGIN
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Posted sales invoice mutation was accepted'; END IF;
 END $$;
+
+-- Verify RLS using the restricted application role (including FORCE for table owners).
+SET LOCAL ROLE aht_pos_app;
+DO $$
+DECLARE company_a uuid; company_b uuid; visible_count integer; blocked boolean;
+BEGIN
+ SELECT id INTO company_a FROM core_company WHERE name='CI Company A';
+ SELECT id INTO company_b FROM core_company WHERE name='CI Company B';
+
+ PERFORM set_config('aht.current_company_id','',true);
+ SELECT count(*) INTO visible_count FROM pos_products;
+ IF visible_count<>0 THEN RAISE EXCEPTION 'POS rows are visible without a company context'; END IF;
+
+ PERFORM set_config('aht.current_company_id',company_a::text,true);
+ SELECT count(*) INTO visible_count FROM pos_products WHERE company_id=company_a;
+ IF visible_count<>1 THEN RAISE EXCEPTION 'Company A cannot read its own POS product'; END IF;
+ SELECT count(*) INTO visible_count FROM pos_products WHERE company_id=company_b;
+ IF visible_count<>0 THEN RAISE EXCEPTION 'Company A can read Company B POS data'; END IF;
+
+ blocked:=false;
+ BEGIN
+  INSERT INTO pos_units(id,company_id,code,name,decimal_places,is_active)
+  VALUES(gen_random_uuid(),company_b,'RLS-BLOCK','RLS blocked',0,true);
+ EXCEPTION WHEN insufficient_privilege THEN blocked:=true;
+ END;
+ IF NOT blocked THEN RAISE EXCEPTION 'RLS allowed a cross-company POS insert'; END IF;
+END $$;
+RESET ROLE;
 ROLLBACK;

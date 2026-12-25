@@ -17,6 +17,35 @@ class HealthEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "migration-in-progress")
 
+class TenantDatabaseContextTests(TestCase):
+    def test_company_scope_is_transaction_local_and_restores_previous_value(self):
+        from uuid import uuid4
+        from django.db import connection
+        from .tenant_context import company_scope
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('aht.current_company_id', true)")
+            previous = cursor.fetchone()[0] or ""
+
+        company_id = uuid4()
+        with company_scope(company_id):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT current_setting('aht.current_company_id', true)")
+                self.assertEqual(cursor.fetchone()[0], str(company_id))
+
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('aht.current_company_id', true)")
+            restored = cursor.fetchone()[0] or ""
+        self.assertEqual(restored, previous)
+
+    def test_company_scope_requires_a_company_id(self):
+        from .tenant_context import company_scope
+
+        with self.assertRaises(ValueError):
+            with company_scope(None):
+                pass
+
+
 @override_settings(DEBUG=True)
 class OrganizationApiTests(TestCase):
     def setUp(self):
@@ -60,6 +89,148 @@ class OrganizationApiTests(TestCase):
             f"/api/companies/{other_id}/branches/{branch_id}/warehouses"
         )
         self.assertEqual(wrong_scope.status_code, 404)
+
+    def test_company_and_branch_memberships_enforce_access_scope(self):
+        company = self.client.post("/api/companies", {
+            "code": "MEMBERS", "name": "Membership Company", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }, content_type="application/json")
+        self.assertEqual(company.status_code, 201)
+        company_id = company.json()["id"]
+
+        branch_a = self.client.post(f"/api/companies/{company_id}/branches", {
+            "code": "A", "name": "Branch A"
+        }, content_type="application/json")
+        branch_b = self.client.post(f"/api/companies/{company_id}/branches", {
+            "code": "B", "name": "Branch B"
+        }, content_type="application/json")
+        self.assertEqual(branch_a.status_code, 201)
+        self.assertEqual(branch_b.status_code, 201)
+        branch_a_id = branch_a.json()["id"]
+        branch_b_id = branch_b.json()["id"]
+
+        User = get_user_model()
+        manager = User.objects.create_user(username="branch-manager", password="Strong-Manager-Password-2026!")
+        viewer = User.objects.create_user(username="branch-viewer", password="Strong-Viewer-Password-2026!")
+
+        manager_membership = self.client.post(
+            f"/api/companies/{company_id}/memberships",
+            {"username": "branch-manager", "role": "manager"},
+            content_type="application/json",
+        )
+        viewer_membership = self.client.post(
+            f"/api/companies/{company_id}/memberships",
+            {"username": "branch-viewer", "role": "viewer"},
+            content_type="application/json",
+        )
+        self.assertEqual(manager_membership.status_code, 201)
+        self.assertEqual(viewer_membership.status_code, 201)
+
+        self.client.force_login(manager)
+        visible_branches = self.client.get(f"/api/companies/{company_id}/branches")
+        self.assertEqual(visible_branches.status_code, 200)
+        self.assertEqual(visible_branches.json(), [])
+        self.assertEqual(
+            self.client.post(f"/api/companies/{company_id}/branches", {
+                "code": "NOPE", "name": "Unauthorized Branch"
+            }, content_type="application/json").status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(f"/api/companies/{company_id}/branches/{branch_a_id}/warehouses").status_code,
+            404,
+        )
+
+        self.client.force_login(get_user_model().objects.get(username="security-test"))
+        grant = self.client.post(
+            f"/api/companies/{company_id}/memberships/{manager_membership.json()['id']}/branches",
+            {"branchId": branch_a_id, "role": "manager"},
+            content_type="application/json",
+        )
+        self.assertEqual(grant.status_code, 201)
+        viewer_grant = self.client.post(
+            f"/api/companies/{company_id}/memberships/{viewer_membership.json()['id']}/branches",
+            {"branchId": branch_a_id, "role": "viewer"},
+            content_type="application/json",
+        )
+        self.assertEqual(viewer_grant.status_code, 201)
+
+        self.client.force_login(manager)
+        visible_branches = self.client.get(f"/api/companies/{company_id}/branches")
+        self.assertEqual([row["id"] for row in visible_branches.json()], [branch_a_id])
+        self.assertEqual(self.client.get(
+            f"/api/companies/{company_id}/branches/{branch_b_id}/warehouses"
+        ).status_code, 404)
+        created_warehouse = self.client.post(
+            f"/api/companies/{company_id}/branches/{branch_a_id}/warehouses",
+            {"code": "MGR", "name": "Manager Warehouse"},
+            content_type="application/json",
+        )
+        self.assertEqual(created_warehouse.status_code, 201)
+
+        self.client.force_login(viewer)
+        self.assertEqual(self.client.get(
+            f"/api/companies/{company_id}/branches/{branch_a_id}/warehouses"
+        ).status_code, 200)
+        self.assertEqual(self.client.post(
+            f"/api/companies/{company_id}/branches/{branch_a_id}/warehouses",
+            {"code": "DENIED", "name": "Viewer Cannot Create"},
+            content_type="application/json",
+        ).status_code, 403)
+        visible_companies = self.client.get("/api/companies").json()
+        self.assertEqual([row["id"] for row in visible_companies], [company_id])
+
+        outsider = User.objects.create_user(username="company-outsider", password="Strong-Outsider-Password-2026!")
+        self.client.force_login(outsider)
+        self.assertEqual(self.client.get("/api/companies").json(), [])
+        self.assertEqual(
+            self.client.get(f"/api/companies/{company_id}/branches").status_code,
+            404,
+        )
+
+    def test_branch_membership_composite_foreign_keys_reject_cross_company_links(self):
+        from django.db import IntegrityError, transaction
+        from core.models import Branch, BranchMembership, Company, CompanyMembership
+
+        first = self.client.post("/api/companies", {
+            "code": "TENANT-A", "name": "Tenant A", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }, content_type="application/json")
+        second = self.client.post("/api/companies", {
+            "code": "TENANT-B", "name": "Tenant B", "currencyCode": "EGP",
+            "timeZoneId": "Africa/Cairo"
+        }, content_type="application/json")
+        first_company = Company.objects.get(pk=first.json()["id"])
+        second_company = Company.objects.get(pk=second.json()["id"])
+        first_branch_response = self.client.post(
+            f"/api/companies/{first_company.id}/branches",
+            {"code": "A", "name": "A"},
+            content_type="application/json",
+        )
+        second_branch_response = self.client.post(
+            f"/api/companies/{second_company.id}/branches",
+            {"code": "B", "name": "B"},
+            content_type="application/json",
+        )
+        second_branch = Branch.objects.get(pk=second_branch_response.json()["id"])
+
+        target_user = get_user_model().objects.create_user(
+            username="tenant-fk-user", password="Strong-Tenant-Password-2026!"
+        )
+        created = self.client.post(
+            f"/api/companies/{first_company.id}/memberships",
+            {"username": "tenant-fk-user", "role": "manager"},
+            content_type="application/json",
+        )
+        membership = CompanyMembership.objects.get(pk=created.json()["id"])
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                BranchMembership.objects.create(
+                    company=first_company,
+                    membership=membership,
+                    branch=second_branch,
+                    role=BranchMembership.Role.MANAGER,
+                )
 
     def test_duplicate_company_code_returns_conflict(self):
         payload = {

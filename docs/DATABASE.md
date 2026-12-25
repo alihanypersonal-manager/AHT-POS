@@ -10,15 +10,19 @@
 2. `core.0002_pos_business_schema`: applies PostgreSQL scripts 001–003 for all POS domains, tenant constraints, and document invariants.
 3. `core.0003_orm_compatible_keys`: applies script 004 and adds surrogate keys where Django ORM requires a single-column primary key.
 4. `core.0004_query_indexes`: applies script 005 for query and foreign-key access paths.
-5. `backend/core/domain_models.py`: typed unmanaged Django ORM mappings for the physical POS tables; the SQL migrations remain the schema owner.
+5. `core.0005_integrity_hardening`: applies script 006 for missing branch/warehouse ownership, base-unit consistency, posted-line immutability, quantity reconciliation, and recipe-unit validation.
+6. `core.0006_company_rls`: applies script 007 to enable and force company-scoped RLS on every `pos_` table.
+7. `backend/core/domain_models.py`: typed unmanaged Django ORM mappings for the physical POS tables; the SQL migrations remain the schema owner.
 6. `database/postgresql/verify_schema.sql`: validates table/constraint presence and executes transactional integrity tests.
 
-All schema scripts under `database/postgresql/` are PostgreSQL-native and are the only standalone SQL schema scripts retained in this repository.
+All schema scripts under `database/postgresql/` are PostgreSQL-native and are the only standalone SQL schema scripts retained in this repository. Each numbered schema script is mirrored byte-for-byte under `backend/core/migrations/sql/` and is applied by its corresponding Django migration.
 
 ## Domain inventory
 
 ### Organization and configuration
 - Django core: Company, Branch, Warehouse.
+- `core_companymembership`: company/user membership with owner, admin, manager, cashier, and viewer roles.
+- `core_branchmembership`: branch-specific manager, cashier, and viewer access, with composite foreign keys enforcing company ownership.
 - `pos_company_settings`: negative-stock policy, tax rounding, tax calculation mode, credit-sale policy.
 - `pos_tax_profiles`: percentage, inclusive/exclusive mode, active lifecycle.
 - `pos_devices`, `pos_audit_logs`: terminal identity and audit events.
@@ -86,6 +90,11 @@ All schema scripts under `database/postgresql/` are PostgreSQL-native and are th
 13. Sales/purchase returns cannot exceed the original invoice-line quantity when posted.
 14. Two open shifts cannot use the same cash register simultaneously; a table cannot have multiple active dine-in orders.
 15. Idempotency keys prevent duplicate receipts, invoices, stock documents and synchronization operations in their defined company/device scope.
+16. Payments and warehouse-bound business documents must reference a branch and warehouse belonging to the same company and branch.
+17. A product's declared base unit must be its single base product-unit mapping; converted base quantities must reconcile to quantity × conversion snapshot at four decimal places.
+18. Submitted/approved stock-count lines and posted document lines reject inserts, updates, deletes, and moves between parents.
+19. Recipe ingredient units must be active product-specific units; sales invoice device references are company-scoped.
+20. Every POS business table has forced company-level RLS; missing tenant context is default-deny. The context must be set transaction-locally from authenticated membership.
 
 ## Numeric and date conventions
 
@@ -120,5 +129,7 @@ Store timestamps in UTC. Use `Africa/Cairo` for the company business timezone an
 ## Verification
 
 CI applies Django migrations, verifies that all business tables are initially empty, then tests a synthetic populated workload and verifies the PostgreSQL 16 schema, constraints, Django registration, and backend test suite. The CI workload seeds deterministic company/branch/warehouse/unit/product rows, generates 100,000 synthetic stock movements, runs `EXPLAIN (ANALYZE, BUFFERS)` for a product stock-card lookup, dumps the populated database, restores it into a separate database, and verifies the fixture company, product, and all 100,000 movements survived. This validates a repeatable synthetic workload and populated restore path; it is not a production-data rehearsal or a performance SLA. The verification covers table presence, tenant boundary rejection, base-unit integrity, payment over-allocation rejection, balanced/unbalanced journals, return quantity limits, negative-stock policy, and immutability of posted invoices and stock movements.
+
+The `aht.current_company_id` GUC is a transaction-local scope, not an authentication credential. Organization APIs use authenticated company memberships and branch grants; the initial company creator is assigned owner. Existing companies need an explicit owner bootstrap using `python manage.py bootstrap_company_owner --company-code CODE --username SUPERUSER`. Only trusted server code may set it after validating the user's company membership. Branch-level authorization, role permissions, MFA, and production release acceptance remain separate gates.
 
 Do not call the database production-ready until ORM mapping, full application integration, backup/restore, and release acceptance are complete.

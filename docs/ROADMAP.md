@@ -13,6 +13,7 @@
 - [x] Add tenant-scoped composite keys, branch/warehouse ownership constraints, and uniqueness rules.
 - [x] Add PostgreSQL query and foreign-key indexes through Django migration `core.0004_query_indexes` (CI run #211).
 - [x] Add posting/immutability, weighted-average balance policy guard, payment allocation limits, return quantity limits, fiscal-period and journal balancing invariants.
+- [x] Verify v4 database hardening, company RLS migration, and expanded SQL acceptance tests in CI (CI run #291 passed on the reviewed code commit).
 - [x] Apply complete PostgreSQL schema through Django migrations and pass database integrity verification in CI run #201.
 - [x] Expand integrity verification for return quantity limits, negative-stock policy, allocation caps, journal balancing, and posted-document immutability (CI run #205, 10 backend tests passed).
 - [x] Add typed unmanaged Django ORM mappings for all PostgreSQL business tables and verify every mapping resolves to a real table (CI run #205).
@@ -26,6 +27,15 @@
 - [ ] Identify and explicitly authorize retirement/deletion of any existing SQL Server database instance; no database host or destructive target has been identified.
 - [ ] Review benchmark execution plan/latency from successful CI and establish a representative production-scale acceptance threshold.
 - [ ] Complete production backup/restore, regression and release acceptance.
+- [x] Implement authenticated company membership, branch-level grants, role checks, and authorization tests for the development-only organization APIs (CI run #311).
+- [ ] Integrate `core.tenant_context.company_scope()` into every POS business service/API as those services are ported; do not expose business APIs before this gate.
+- [x] Implement administrator-only endpoint for revoking all active sessions of a target user; authorization, multi-session deletion, invalid-ID, and unknown-user tests passed in CI run #344.
+- [x] Verify administrative session revocation tests in CI (run #344, commit `447385eb7405ad781da57f06940ba3fb5b3eabfc`).
+- [ ] Implement MFA, password recovery, login lockout, and production secrets management.
+- [x] Confirm the target runtime is Django 5 + PostgreSQL only; the remaining ASP.NET Core / SQL Server project is legacy reference code, is not part of Docker Compose deployment, and its business endpoints remain Development-only. Do not build cross-backend identity integration for this migration.
+- [ ] Implement the complete Django session login UI/API, verified-email account recovery, durable login lockout, MFA, and production secrets management. Session login API and CSRF bootstrap are now present; automated coverage is being expanded.
+- [x] Add an ASP.NET Core API Release build to GitHub Actions; verify the new job in CI before treating .NET source as covered by CI.
+- [x] Verify session-only authentication, current-session logout, and password-change endpoints in CI (run #327 passed).
 
 
 **Execution order:** The product is delivered in the 11 user-approved phases below. Authentication and permissions are intentionally phase 10.
@@ -132,8 +142,8 @@
 - [ ] Offline/online integration tests.
 
 ## Phase 10 — Login, users, and permissions
-- [ ] ASP.NET Core Identity and secure session lifecycle.
-- [ ] User invitations, activation, password reset, and lockout.
+- [x] Django session-only authentication, current-session logout, password change, and administrator session revocation (CI runs #327 and #344).
+- [ ] User invitations, activation, password reset, MFA, and lockout.
 - [ ] Roles and permission catalog.
 - [ ] Company, branch, and warehouse access scopes.
 - [ ] API authorization on every protected operation.
