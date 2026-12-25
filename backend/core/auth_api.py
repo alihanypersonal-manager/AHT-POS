@@ -85,7 +85,7 @@ def login(request):
     normalized_username = username.strip().casefold()
     # The backend is private to the compose network; Nginx overwrites X-Real-IP with the socket peer address.
     remote_ip = (request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "unknown")).strip() or "unknown"
-    user_bucket = _login_bucket_hash("user", normalized_username)
+    user_bucket = _login_bucket_hash("user_ip", f"{normalized_username}:{remote_ip}")
     ip_bucket = _login_bucket_hash("ip", remote_ip)
     now = timezone.now()
     if _login_bucket_locked(user_bucket, now) or _login_bucket_locked(ip_bucket, now):
